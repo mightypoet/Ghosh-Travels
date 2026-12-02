@@ -8,12 +8,12 @@ import {
   Clock,
   Info,
   MapPin,
-  MessageCircle,
   Plane,
   Train,
   Users,
 } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
+import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { useApp } from '../context/AppContext';
 import { POPULAR_DESTINATIONS } from '../data/initialData';
 import { EnquiryRecord } from '../types';
@@ -373,7 +373,7 @@ export const TariffPage: React.FC = () => {
                       rel="noopener noreferrer"
                       className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-[#25D366] text-[#151515] font-display font-bold text-xs"
                     >
-                      <MessageCircle className="w-4 h-4" />
+                      <WhatsAppIcon className="w-4 h-4" />
                       Get Instant Quote on WhatsApp
                     </a>
                     <button
@@ -405,7 +405,7 @@ export const TariffPage: React.FC = () => {
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+91 98749 55056"
+                        placeholder="+91 90512 22248"
                         className="w-full px-3.5 py-2.5 rounded-lg bg-[#242424] border border-neutral-700 text-xs text-white focus:outline-none focus:border-[#FFD21F]"
                       />
                     </div>
@@ -683,7 +683,7 @@ export const BookCabPage: React.FC = () => {
       setStepError(
         err instanceof Error
           ? err.message
-          : 'Unable to submit booking enquiry. Please try again or call +91-9874955056.'
+          : 'Unable to submit booking enquiry. Please try again or call +91 90512 22248.'
       );
     } finally {
       setIsSubmitting(false);
@@ -770,8 +770,8 @@ export const BookCabPage: React.FC = () => {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg bg-[#25D366] text-[#151515] font-display font-bold text-xs sm:text-sm hover:opacity-95 transition-opacity whitespace-nowrap"
               >
-                <MessageCircle className="w-4 h-4" />
-                Send Reference on WhatsApp (+91-9874955056)
+                <WhatsAppIcon className="w-4 h-4" />
+                Send Reference on WhatsApp ({siteSettings.phonePrimary})
               </a>
               <button
                 onClick={() => {
@@ -1183,7 +1183,7 @@ export const BookCabPage: React.FC = () => {
                         required
                         value={mobileNumber}
                         onChange={(e) => setMobileNumber(e.target.value)}
-                        placeholder="+91 98749 55056"
+                        placeholder="+91 90512 22248"
                         className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 text-sm text-[#151515] focus:outline-none focus:border-[#151515]"
                       />
                     </div>

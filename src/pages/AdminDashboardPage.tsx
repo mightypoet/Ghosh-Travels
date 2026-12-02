@@ -15,7 +15,6 @@ import {
   Loader2,
   Lock,
   LogOut,
-  MessageCircle,
   Phone,
   Plus,
   RefreshCw,
@@ -25,6 +24,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
+import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { useApp } from '../context/AppContext';
 import { ASSET_IMAGES } from '../data/initialData';
 import { sanitizeMediaUrl, supabase } from '../lib/supabase';
@@ -858,7 +858,7 @@ export const AdminDashboardPage: React.FC = () => {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#25D366]/20 text-[#15803D] font-semibold"
                           >
-                            <MessageCircle className="w-3 h-3" />
+                            <WhatsAppIcon className="w-3 h-3" />
                             WhatsApp
                           </a>
                         </div>

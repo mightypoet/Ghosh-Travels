@@ -173,7 +173,7 @@ const PAGE_SEO: Record<PageId, { title: string; description: string }> = {
   contact: {
     title: 'Contact Us – Maniktala, Kolkata Office | Ghosh Travels',
     description:
-      'Reach Ghosh Travels at 46, Raja Dinendra Street, Maniktala, Kolkata – 700009. Call +91-9874955056 or +91-33-23520070 or email travelindia46@gmail.com.',
+      'Reach Ghosh Travels at 46, Raja Dinendra Street, Maniktala, Kolkata – 700009. Call +91 90512 22248 or +91-33-23520070 or email travelindia46@gmail.com.',
   },
   career: {
     title: 'Careers & Job Openings in Kolkata | Ghosh Travels',
@@ -359,9 +359,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
 
   // Domain State
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() =>
-    loadFromStorage(STORAGE_KEYS.SETTINGS, INITIAL_SITE_SETTINGS)
-  );
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
+    const stored = loadFromStorage(STORAGE_KEYS.SETTINGS, INITIAL_SITE_SETTINGS);
+    const hasLegacyPhone =
+      stored.phonePrimary.replace(/\D/g, '').endsWith('9874955056') ||
+      stored.whatsappNumber.replace(/\D/g, '').endsWith('9874955056');
+    if (hasLegacyPhone) {
+      return {
+        ...stored,
+        phonePrimary: INITIAL_SITE_SETTINGS.phonePrimary,
+        whatsappNumber: INITIAL_SITE_SETTINGS.whatsappNumber,
+      };
+    }
+    return stored;
+  });
   const [services, setServices] = useState<ServiceDetail[]>(() =>
     loadFromStorage(STORAGE_KEYS.SERVICES, INITIAL_SERVICES)
   );
@@ -880,7 +891,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const buildWhatsAppUrl = (customMessage?: string, details?: Partial<EnquiryRecord>): string => {
-    const cleanPhone = siteSettings.whatsappNumber.replace(/\D/g, '') || '919874955056';
+    const cleanPhone = siteSettings.whatsappNumber.replace(/\D/g, '') || '919051222248';
     if (customMessage) {
       return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(customMessage)}`;
     }

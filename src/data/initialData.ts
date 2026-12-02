@@ -23,9 +23,9 @@ export const INITIAL_SITE_SETTINGS: SiteSettings = {
   tagline: 'Try It! Ride It! Enjoy It!',
   managementName: 'Mr. Partha Ghosh',
   address: '46, Raja Dinendra Street, Maniktala, Kolkata – 700009, West Bengal, India',
-  phonePrimary: '+91-9874955056',
+  phonePrimary: '+91 90512 22248',
   phoneSecondary: '+91-33-23520070',
-  whatsappNumber: '919874955056',
+  whatsappNumber: '919051222248',
   email: 'travelindia46@gmail.com',
   heroSlides: [
     {

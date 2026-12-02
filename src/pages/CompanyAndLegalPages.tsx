@@ -14,7 +14,6 @@ import {
   Loader2,
   Mail,
   MapPin,
-  MessageCircle,
   Phone,
   Search,
   Shield,
@@ -23,6 +22,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
+import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { useApp } from '../context/AppContext';
 import { ASSET_IMAGES } from '../data/initialData';
 import regeneratedAboutFleetImg from '../assets/images/regenerated_image_1795817089621.png';
@@ -285,7 +285,7 @@ export const AboutPage: React.FC = () => {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#25D366] text-[#151515] font-display font-bold text-xs"
                 >
-                  <MessageCircle className="w-4 h-4" />
+                  <WhatsAppIcon className="w-4 h-4" />
                   Chat on WhatsApp
                 </a>
               </div>
@@ -573,7 +573,7 @@ export const ContactPage: React.FC = () => {
               </div>
 
               <div className="p-5 rounded-xl bg-[#F4F4F4] border border-neutral-200 space-y-2">
-                <MessageCircle className="w-5 h-5 text-[#25D366]" />
+                <WhatsAppIcon className="w-5 h-5 text-[#25D366]" />
                 <h2 className="font-display font-bold text-sm text-[#151515]">WhatsApp Booking</h2>
                 <a
                   href={buildWhatsAppUrl()}
@@ -581,7 +581,7 @@ export const ContactPage: React.FC = () => {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#15803D] hover:underline"
                 >
-                  <span>Chat on +91-9874955056 →</span>
+                  <span>Chat on {siteSettings.phonePrimary} →</span>
                 </a>
                 <p className="text-[11px] text-neutral-500">
                   Managed by {siteSettings.managementName}
@@ -667,7 +667,7 @@ export const ContactPage: React.FC = () => {
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+91 98749 55056"
+                        placeholder="+91 90512 22248"
                         className="w-full px-4 py-2.5 rounded-lg bg-[#242424] border border-neutral-700 text-sm text-white focus:outline-none focus:border-[#FFD21F]"
                       />
                     </div>
@@ -975,7 +975,7 @@ export const CareerPage: React.FC = () => {
                               required
                               value={phone}
                               onChange={(e) => setPhone(e.target.value)}
-                              placeholder="+91 98749 55056"
+                              placeholder="+91 90512 22248"
                               className={`w-full px-3.5 py-2.5 rounded-lg text-xs text-white placeholder-neutral-500 transition-all duration-200 hover:border-[#FFD21F] hover:bg-[#1e1e1e] hover:shadow-[0_0_0_3px_rgba(255,210,31,0.16)] focus:outline-none focus:border-[#FFD21F] focus:bg-[#1e1e1e] focus:shadow-[0_0_0_3px_rgba(255,210,31,0.22)] ${
                                 !hasCareerEmailAndPhone
                                   ? 'bg-[#1e1e1e] border border-[#FFD21F]/70 shadow-[0_0_0_2px_rgba(255,210,31,0.1)]'
@@ -1485,7 +1485,7 @@ export const LegalPage: React.FC<{ pageType: 'terms' | 'privacy' | 'disclaimer' 
       sections: [
         {
           heading: '1. Booking Enquiry Stage',
-          body: 'No payment is collected automatically when you submit an online enquiry on this website. You may modify or cancel an unconfirmed enquiry at any time without charge by calling +91-9874955056.',
+          body: 'No payment is collected automatically when you submit an online enquiry on this website. You may modify or cancel an unconfirmed enquiry at any time without charge by calling +91 90512 22248.',
         },
         {
           heading: '2. Confirmed Bookings & Advance Deposits',

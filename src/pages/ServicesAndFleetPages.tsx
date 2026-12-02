@@ -6,7 +6,6 @@ import {
   Car,
   CheckCircle2,
   Filter,
-  MessageCircle,
   Phone,
   Search,
   Sparkles,
@@ -14,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
+import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { useApp } from '../context/AppContext';
 import { ASSET_IMAGES } from '../data/initialData';
 import regeneratedHeroLuxuryImg from '../assets/images/regenerated_image_1795816813717.png';
@@ -340,7 +340,7 @@ export const ServiceDetailPage: React.FC<{ serviceId: PageId }> = ({ serviceId }
       setError(
         err instanceof Error
           ? err.message
-          : 'Unable to submit enquiry right now. Please try again or call +91-9874955056.'
+          : 'Unable to submit enquiry right now. Please try again or call +91 90512 22248.'
       );
     } finally {
       setIsSubmitting(false);
@@ -680,7 +680,7 @@ export const ServiceDetailPage: React.FC<{ serviceId: PageId }> = ({ serviceId }
                       rel="noopener noreferrer"
                       className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-[#25D366] text-[#151515] font-display font-bold text-xs"
                     >
-                      <MessageCircle className="w-4 h-4" />
+                      <WhatsAppIcon className="w-4 h-4" />
                       Send on WhatsApp ({siteSettings.phonePrimary})
                     </a>
                     <button
@@ -718,7 +718,7 @@ export const ServiceDetailPage: React.FC<{ serviceId: PageId }> = ({ serviceId }
                           required
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+91 98749 55056"
+                          placeholder="+91 90512 22248"
                           className={`w-full px-3.5 py-2.5 rounded-lg text-xs text-white placeholder-neutral-500 transition-all duration-200 hover:border-[#FFD21F] hover:bg-[#1e1e1e] hover:shadow-[0_0_0_3px_rgba(255,210,31,0.16)] focus:outline-none focus:border-[#FFD21F] focus:bg-[#1e1e1e] focus:shadow-[0_0_0_3px_rgba(255,210,31,0.22)] ${
                             !hasLuxuryNameAndPhone
                               ? 'bg-[#1e1e1e] border border-[#FFD21F]/70 shadow-[0_0_0_2px_rgba(255,210,31,0.1)]'
@@ -1077,7 +1077,7 @@ export const ServiceDetailPage: React.FC<{ serviceId: PageId }> = ({ serviceId }
                               required
                               value={phone}
                               onChange={(e) => setPhone(e.target.value)}
-                              placeholder="+91 98749 55056"
+                              placeholder="+91 90512 22248"
                               className={`w-full px-3.5 py-2.5 rounded-lg text-xs text-white placeholder-neutral-500 transition-all duration-200 hover:border-[#FFD21F] hover:bg-[#1e1e1e] hover:shadow-[0_0_0_3px_rgba(255,210,31,0.16)] focus:outline-none focus:border-[#FFD21F] focus:bg-[#1e1e1e] focus:shadow-[0_0_0_3px_rgba(255,210,31,0.22)] ${
                                 !hasCorporateContactAndPhone
                                   ? 'bg-[#1e1e1e] border border-[#FFD21F]/70 shadow-[0_0_0_2px_rgba(255,210,31,0.1)]'
@@ -1336,7 +1336,7 @@ export const ServiceDetailPage: React.FC<{ serviceId: PageId }> = ({ serviceId }
                           required
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+91 98749 55056"
+                          placeholder="+91 90512 22248"
                           className={`w-full px-3.5 py-2.5 rounded-lg text-xs text-white placeholder-neutral-500 transition-all duration-200 hover:border-[#FFD21F] hover:bg-[#1e1e1e] hover:shadow-[0_0_0_3px_rgba(255,210,31,0.16)] focus:outline-none focus:border-[#FFD21F] focus:bg-[#1e1e1e] focus:shadow-[0_0_0_3px_rgba(255,210,31,0.22)] ${
                             !hasWeddingNameAndPhone
                               ? 'bg-[#1e1e1e] border border-[#FFD21F]/70 shadow-[0_0_0_2px_rgba(255,210,31,0.1)]'
@@ -1584,7 +1584,7 @@ export const ServiceDetailPage: React.FC<{ serviceId: PageId }> = ({ serviceId }
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+91 98749 55056"
+                        placeholder="+91 90512 22248"
                         className="w-full px-3.5 py-2.5 rounded-lg bg-[#242424] border border-neutral-700 text-xs text-white focus:outline-none focus:border-[#FFD21F]"
                       />
                     </div>

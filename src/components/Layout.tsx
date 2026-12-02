@@ -7,13 +7,13 @@ import {
   Mail,
   MapPin,
   Menu,
-  MessageCircle,
   Phone,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { EnquiryRecord, PageId } from '../types';
 import BookCallButton from './ui/glossy-slider-call-button';
+import { WhatsAppIcon } from './WhatsAppIcon';
 
 export const GhoshLogo: React.FC<{ className?: string }> = ({ className = '' }) => {
   return (
@@ -126,7 +126,7 @@ export const QuickEnquiryModal: React.FC = () => {
       setError(
         err instanceof Error
           ? err.message
-          : 'Unable to submit enquiry right now. Please try again or call +91-9874955056.'
+          : 'Unable to submit enquiry right now. Please try again or call +91 90512 22248.'
       );
     } finally {
       setIsSubmitting(false);
@@ -196,7 +196,7 @@ export const QuickEnquiryModal: React.FC = () => {
                 rel="noopener noreferrer"
                 className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#25D366] text-[#151515] font-semibold text-sm hover:opacity-95 transition-opacity whitespace-nowrap"
               >
-                <MessageCircle className="w-4 h-4" />
+                <WhatsAppIcon className="w-4 h-4" />
                 Send Details on WhatsApp
               </a>
               <button
@@ -247,7 +247,7 @@ export const QuickEnquiryModal: React.FC = () => {
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 98749 55056"
+                    placeholder="+91 90512 22248"
                     className="w-full px-3.5 py-2.5 rounded-lg bg-[#242424] border border-neutral-700 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#FFD21F]"
                   />
                 </div>
@@ -365,7 +365,7 @@ export const QuickEnquiryModal: React.FC = () => {
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-neutral-700 hover:border-[#25D366] text-neutral-200 hover:text-white text-xs font-medium transition-colors whitespace-nowrap"
                 >
-                  <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                  <WhatsAppIcon className="w-4 h-4 text-[#25D366]" />
                   WhatsApp Direct
                 </a>
               </div>
@@ -872,9 +872,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="WhatsApp Ghosh Travels"
-                className="w-9 h-9 rounded-full border border-neutral-400 flex items-center justify-center text-neutral-800 hover:bg-[#151515] hover:text-[#FFD21F] hover:border-[#151515] transition-colors text-xs font-bold"
+                className="w-9 h-9 rounded-full border border-neutral-400 flex items-center justify-center text-neutral-800 hover:bg-[#151515] hover:text-[#FFD21F] hover:border-[#151515] transition-colors"
               >
-                WA
+                <WhatsAppIcon className="w-4 h-4" />
               </a>
               <a
                 href={`tel:${siteSettings.phonePrimary.replace(/[^+\d]/g, '')}`}
@@ -949,7 +949,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           className="group inline-flex items-center justify-center gap-2.5 bg-[#25D366] text-[#151515] font-display font-bold text-xs min-h-[44px] min-w-[44px] px-3.5 sm:px-4 py-3 rounded-full shadow-lg hover:shadow-xl transition-transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
           aria-label="Chat with Ghosh Travels on WhatsApp"
         >
-          <MessageCircle className="w-5 h-5 fill-current" />
+          <WhatsAppIcon className="w-5 h-5" />
           <span className="hidden sm:inline">Chat on WhatsApp</span>
         </a>
       </div>

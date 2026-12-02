@@ -11,11 +11,11 @@ import {
   Clock,
   Headphones,
   MapPin,
-  MessageCircle,
   Shield,
   Users,
 } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
+import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { BookACallButton } from '../components/ui/book-a-call-button';
 import { HorizontalCarousel } from '../components/ui/horizontal-carousel';
 import { useApp } from '../context/AppContext';
@@ -40,16 +40,58 @@ export const HomePage: React.FC = () => {
   const [heroPaused, setHeroPaused] = useState(false);
   const [wheelStep, setWheelStep] = useState(0);
   const [wheelDirection, setWheelDirection] = useState<1 | -1>(1);
+  const [wheelHovered, setWheelHovered] = useState(false);
+  const [wheelInteracting, setWheelInteracting] = useState(false);
   const wheelContainerRef = useRef<HTMLDivElement | null>(null);
   const lastWheelTimeRef = useRef<number>(0);
+  const manualPauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const heroTouchStartXRef = useRef<number | null>(null);
+
+  const clearManualPauseTimer = useCallback(() => {
+    if (manualPauseTimerRef.current !== null) {
+      clearTimeout(manualPauseTimerRef.current);
+      manualPauseTimerRef.current = null;
+    }
+  }, []);
+
+  const triggerManualPause = useCallback(() => {
+    setWheelInteracting(true);
+    clearManualPauseTimer();
+    manualPauseTimerRef.current = setTimeout(() => {
+      setWheelInteracting(false);
+      manualPauseTimerRef.current = null;
+    }, 1500);
+  }, [clearManualPauseTimer]);
 
   const rotateWheel = useCallback((delta: number) => {
     if (delta === 0) return;
     setWheelDirection(delta > 0 ? 1 : -1);
     setWheelStep((prev) => prev + delta);
   }, []);
+
+  const handleManualRotate = useCallback(
+    (delta: number) => {
+      if (delta === 0) return;
+      triggerManualPause();
+      rotateWheel(delta);
+    },
+    [rotateWheel, triggerManualPause]
+  );
+
+  useEffect(() => {
+    return () => {
+      clearManualPauseTimer();
+    };
+  }, [clearManualPauseTimer]);
+
+  useEffect(() => {
+    if (wheelHovered || wheelInteracting || services.length <= 1) return;
+    const timer = setInterval(() => {
+      rotateWheel(1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [wheelHovered, wheelInteracting, wheelStep, services.length, rotateWheel]);
 
   useEffect(() => {
     const el = wheelContainerRef.current;
@@ -60,11 +102,11 @@ export const HomePage: React.FC = () => {
       const now = Date.now();
       if (now - lastWheelTimeRef.current < 160) return;
       lastWheelTimeRef.current = now;
-      rotateWheel(e.deltaY > 0 ? 1 : -1);
+      handleManualRotate(e.deltaY > 0 ? 1 : -1);
     };
     el.addEventListener('wheel', handleWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleWheel);
-  }, [rotateWheel]);
+  }, [handleManualRotate]);
 
   // Quick Enquiry form state (Section 8)
   const [qName, setQName] = useState('');
@@ -149,7 +191,7 @@ export const HomePage: React.FC = () => {
       setQError(
         err instanceof Error
           ? err.message
-          : 'Unable to submit enquiry right now. Please try again or call +91-9874955056.'
+          : 'Unable to submit enquiry right now. Please try again or call +91 90512 22248.'
       );
     } finally {
       setQSubmitting(false);
@@ -428,7 +470,15 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* SECTION 2: FEATURED RENTAL CATEGORIES (Vertical Wheel Carousel Showcase) */}
-      <section className="bg-[#151515] text-white py-16 md:py-20 relative overflow-hidden border-y border-neutral-800/80">
+      <section
+        onMouseEnter={() => setWheelHovered(true)}
+        onMouseLeave={() => {
+          setWheelHovered(false);
+          clearManualPauseTimer();
+          setWheelInteracting(false);
+        }}
+        className="bg-[#151515] text-white py-16 md:py-20 relative overflow-hidden border-y border-neutral-800/80"
+      >
         {(() => {
           const totalCategories = services.length || 1;
           const activeIdx = ((wheelStep % totalCategories) + totalCategories) % totalCategories;
@@ -448,14 +498,26 @@ export const HomePage: React.FC = () => {
                   </h2>
                 </div>
                 <div className="flex items-center gap-3 self-start md:self-auto">
-                  <span className="font-mono-num text-xs font-semibold text-neutral-400">
-                    {String(activeIdx + 1).padStart(2, '0')} /{' '}
-                    {String(totalCategories).padStart(2, '0')}
+                  <span className="font-mono-num text-xs font-semibold text-neutral-400 inline-flex items-center gap-1">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={activeIdx}
+                        initial={{ opacity: 0, y: wheelDirection > 0 ? 6 : -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: wheelDirection > 0 ? -6 : 6 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                        className="inline-block text-[#FFD21F]"
+                      >
+                        {String(activeIdx + 1).padStart(2, '0')}
+                      </motion.span>
+                    </AnimatePresence>
+                    <span>/</span>
+                    <span>{String(totalCategories).padStart(2, '0')}</span>
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => rotateWheel(-1)}
+                      onClick={() => handleManualRotate(-1)}
                       aria-label="Rotate category wheel up"
                       className="w-11 h-11 lg:w-9 lg:h-9 rounded-lg bg-[#242424] border border-neutral-700 hover:border-[#FFD21F] hover:text-[#FFD21F] active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer"
                     >
@@ -463,7 +525,7 @@ export const HomePage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => rotateWheel(1)}
+                      onClick={() => handleManualRotate(1)}
                       aria-label="Rotate category wheel down"
                       className="w-11 h-11 lg:w-9 lg:h-9 rounded-lg bg-[#FFD21F] hover:bg-[#E9AD18] active:scale-95 text-[#151515] flex items-center justify-center transition-all cursor-pointer"
                     >
@@ -485,10 +547,10 @@ export const HomePage: React.FC = () => {
                     onKeyDown={(e) => {
                       if (e.key === 'ArrowDown') {
                         e.preventDefault();
-                        rotateWheel(1);
+                        handleManualRotate(1);
                       } else if (e.key === 'ArrowUp') {
                         e.preventDefault();
-                        rotateWheel(-1);
+                        handleManualRotate(-1);
                       } else if (e.key === 'Enter' || e.key === ' ') {
                         if (activeItem) {
                           e.preventDefault();
@@ -498,13 +560,20 @@ export const HomePage: React.FC = () => {
                     }}
                     onTouchStart={(e) => {
                       touchStartYRef.current = e.touches[0].clientY;
+                      clearManualPauseTimer();
+                      setWheelInteracting(true);
                     }}
                     onTouchEnd={(e) => {
-                      if (touchStartYRef.current === null) return;
+                      if (touchStartYRef.current === null) {
+                        triggerManualPause();
+                        return;
+                      }
                       const dy = touchStartYRef.current - e.changedTouches[0].clientY;
                       touchStartYRef.current = null;
                       if (Math.abs(dy) > 22) {
-                        rotateWheel(dy > 0 ? 1 : -1);
+                        handleManualRotate(dy > 0 ? 1 : -1);
+                      } else {
+                        triggerManualPause();
                       }
                     }}
                     className="relative h-[340px] lg:h-full w-full overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD21F]/60 rounded-xl lg:rounded-r-none"
@@ -543,8 +612,9 @@ export const HomePage: React.FC = () => {
                           aria-selected={isCenter}
                           onClick={() => {
                             if (offset !== 0) {
-                              rotateWheel(offset);
+                              handleManualRotate(offset);
                             } else {
+                              triggerManualPause();
                               navigate(item.id);
                             }
                           }}
@@ -640,29 +710,36 @@ export const HomePage: React.FC = () => {
                 <div className="lg:col-span-7 h-full relative z-10">
                   {activeItem && (
                     <div className="h-full rounded-xl bg-[#161616] border border-[#FFD21F]/85 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden shadow-xl">
-                      <img
-                        src={
-                          activeItem.id === 'service-luxury-car' ||
-                          activeItem.title === 'Luxury Car Rental'
-                            ? '/assets/aistudio/image_257c112d.png'
-                            : activeItem.id === 'service-luxury-coach' ||
-                                activeItem.title === 'Luxury Coach Rental'
-                              ? '/assets/aistudio/image_9b3d0b4b.png'
-                              : activeItem.id === 'service-mini-bus' ||
-                                  activeItem.title === 'Mini Bus Rental'
-                                ? '/assets/aistudio/image_46ce2a8d.png'
-                                : activeItem.id === 'service-corporate' ||
-                                    activeItem.title === 'Corporate Car Booking'
-                                  ? '/assets/aistudio/image_190dc962.png'
-                                  : activeItem.id === 'service-wedding-car' ||
-                                      activeItem.title === 'Wedding Car Rental'
-                                    ? '/assets/aistudio/image_9ae947b6.png'
-                                    : '/assets/aistudio/image_2cbc30a2.png'
-                        }
-                        alt=""
-                        aria-hidden="true"
-                        className="absolute inset-0 w-full h-full object-cover object-center opacity-75 pointer-events-none"
-                      />
+                      <AnimatePresence initial={false}>
+                        <motion.img
+                          key={activeItem.id}
+                          src={
+                            activeItem.id === 'service-luxury-car' ||
+                            activeItem.title === 'Luxury Car Rental'
+                              ? '/assets/aistudio/image_257c112d.png'
+                              : activeItem.id === 'service-luxury-coach' ||
+                                  activeItem.title === 'Luxury Coach Rental'
+                                ? '/assets/aistudio/image_9b3d0b4b.png'
+                                : activeItem.id === 'service-mini-bus' ||
+                                    activeItem.title === 'Mini Bus Rental'
+                                  ? '/assets/aistudio/image_46ce2a8d.png'
+                                  : activeItem.id === 'service-corporate' ||
+                                      activeItem.title === 'Corporate Car Booking'
+                                    ? '/assets/aistudio/image_190dc962.png'
+                                    : activeItem.id === 'service-wedding-car' ||
+                                        activeItem.title === 'Wedding Car Rental'
+                                      ? '/assets/aistudio/image_9ae947b6.png'
+                                      : '/assets/aistudio/image_2cbc30a2.png'
+                          }
+                          alt=""
+                          aria-hidden="true"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 0.75 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.32, ease: 'easeInOut' }}
+                          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+                        />
+                      </AnimatePresence>
                       <div
                         aria-hidden="true"
                         className="absolute inset-0 bg-gradient-to-r from-[#151515]/85 via-[#151515]/60 to-[#151515]/35 pointer-events-none"
@@ -1095,7 +1172,7 @@ export const HomePage: React.FC = () => {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#25D366] text-[#151515] font-display font-bold text-xs"
                 >
-                  <MessageCircle className="w-4 h-4" />
+                  <WhatsAppIcon className="w-4 h-4" />
                   Continue on WhatsApp
                 </a>
                 <button

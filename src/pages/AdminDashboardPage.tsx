@@ -70,6 +70,7 @@ create table if not exists public.enquiries (
   travel_date text,
   pickup_time text,
   return_date text,
+  return_time text,
   trip_mode text,
   passengers text,
   ac_preference text,
@@ -836,6 +837,12 @@ export const AdminDashboardPage: React.FC = () => {
                         <strong className="text-[#151515] font-mono-num block">
                           {enq.travelDate} {enq.pickupTime ? `at ${enq.pickupTime}` : ''}
                         </strong>
+                        {enq.tripMode === 'Round Trip' && (enq.returnDate || enq.returnTime) && (
+                          <span className="text-neutral-700 font-mono-num block">
+                            Return: {enq.returnDate || 'Same Day'}
+                            {enq.returnTime ? ` at ${enq.returnTime}` : ''}
+                          </span>
+                        )}
                         <span className="text-neutral-600">
                           Passengers: {enq.passengers || 'Not specified'}
                         </span>

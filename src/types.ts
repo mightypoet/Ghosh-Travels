@@ -101,6 +101,7 @@ export interface EnquiryRecord {
   travelDate: string;
   pickupTime?: string;
   returnDate?: string;
+  returnTime?: string;
   tripMode?: 'One Way' | 'Round Trip';
   passengers?: string;
   acPreference?: string;

@@ -819,16 +819,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <Phone className="w-4 h-4 text-[#151515] shrink-0 mt-0.5" />
                 <div className="space-y-1 tabular-nums">
                   <a
-                    href={`tel:${siteSettings.phonePrimary.replace(/[^+\d]/g, '')}`}
+                    href="tel:+919051222248"
                     className="block hover:text-[#E9AD18] font-medium transition-colors"
                   >
-                    {siteSettings.phonePrimary}
-                  </a>
-                  <a
-                    href={`tel:${siteSettings.phoneSecondary.replace(/[^+\d]/g, '')}`}
-                    className="block hover:text-[#E9AD18] font-medium transition-colors"
-                  >
-                    {siteSettings.phoneSecondary}
+                    +91 90512 22248
                   </a>
                 </div>
               </li>

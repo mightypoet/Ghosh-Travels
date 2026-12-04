@@ -541,6 +541,7 @@ export const BookCabPage: React.FC = () => {
   const [pickupDate, setPickupDate] = useState<string>('');
   const [pickupTime, setPickupTime] = useState<string>('09:00');
   const [returnDate, setReturnDate] = useState<string>('');
+  const [returnTime, setReturnTime] = useState<string>('21:00');
   const [passengers, setPassengers] = useState<string>('4');
   const [tripMode, setTripMode] = useState<'One Way' | 'Round Trip'>('Round Trip');
 
@@ -674,6 +675,7 @@ export const BookCabPage: React.FC = () => {
         travelDate: pickupDate,
         pickupTime,
         returnDate: tripMode === 'Round Trip' && returnDate ? returnDate : undefined,
+        returnTime: tripMode === 'Round Trip' && returnTime ? returnTime : undefined,
         tripMode,
         passengers,
         message: additionalRequirements.trim(),
@@ -760,6 +762,13 @@ export const BookCabPage: React.FC = () => {
                 <strong className="text-[#151515] font-mono-num">
                   {submittedBooking.travelDate} at {submittedBooking.pickupTime}
                 </strong>
+                {submittedBooking.tripMode === 'Round Trip' &&
+                  (submittedBooking.returnDate || submittedBooking.returnTime) && (
+                    <span className="block text-[11px] text-neutral-600 font-mono-num mt-0.5">
+                      Return: {submittedBooking.returnDate || 'Same Day'}
+                      {submittedBooking.returnTime ? ` at ${submittedBooking.returnTime}` : ''}
+                    </span>
+                  )}
               </div>
             </div>
 
@@ -999,7 +1008,12 @@ export const BookCabPage: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setTripMode(mode);
-                            if (mode === 'One Way') setReturnDate('');
+                            if (mode === 'One Way') {
+                              setReturnDate('');
+                              setReturnTime('');
+                            } else if (!returnTime) {
+                              setReturnTime('21:00');
+                            }
                           }}
                           className={`px-5 py-2 rounded-md text-xs font-display font-bold transition-colors cursor-pointer ${
                             tripMode === mode
@@ -1098,16 +1112,29 @@ export const BookCabPage: React.FC = () => {
                       />
                     </div>
                     {tripMode === 'Round Trip' && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                          Return Date
-                        </label>
-                        <input
-                          type="date"
-                          value={returnDate}
-                          onChange={(e) => setReturnDate(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm text-[#151515] focus:outline-none focus:border-[#151515]"
-                        />
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                            Return Date
+                          </label>
+                          <input
+                            type="date"
+                            value={returnDate}
+                            onChange={(e) => setReturnDate(e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm text-[#151515] focus:outline-none focus:border-[#151515]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                            Return Time
+                          </label>
+                          <input
+                            type="time"
+                            value={returnTime}
+                            onChange={(e) => setReturnTime(e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-neutral-300 text-sm text-[#151515] focus:outline-none focus:border-[#151515]"
+                          />
+                        </div>
                       </div>
                     )}
                     <div>
@@ -1280,11 +1307,11 @@ export const BookCabPage: React.FC = () => {
                     </div>
                     <div>
                       <span className="text-xs text-neutral-500 block">
-                        {tripMode === 'Round Trip' ? 'Return Date & Passengers' : 'Passengers'}
+                        {tripMode === 'Round Trip' ? 'Return Date, Time & Passengers' : 'Passengers'}
                       </span>
                       <strong className="text-[#151515] font-mono-num">
                         {tripMode === 'Round Trip'
-                          ? `${returnDate || 'Same Day'} · ${passengers} Passengers`
+                          ? `${returnDate || 'Same Day'}${returnTime ? ` at ${returnTime}` : ''} · ${passengers} Passengers`
                           : `${passengers} Passengers`}
                       </strong>
                     </div>

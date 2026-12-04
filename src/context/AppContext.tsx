@@ -256,6 +256,7 @@ function mapSupabaseEnquiry(row: Record<string, unknown>): EnquiryRecord {
     travelDate: String(row.travel_date || ''),
     pickupTime: row.pickup_time ? String(row.pickup_time) : undefined,
     returnDate: row.return_date ? String(row.return_date) : undefined,
+    returnTime: row.return_time ? String(row.return_time) : undefined,
     tripMode:
       row.trip_mode === 'One Way' || row.trip_mode === 'Round Trip' ? row.trip_mode : undefined,
     passengers: row.passengers ? String(row.passengers) : undefined,
@@ -596,6 +597,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         travel_date: data.travelDate,
         pickup_time: data.pickupTime || null,
         return_date: data.returnDate || null,
+        return_time: data.tripMode === 'Round Trip' ? data.returnTime || null : null,
         trip_mode: data.tripMode || null,
         passengers: data.passengers || null,
         ac_preference: data.acPreference || null,
@@ -906,7 +908,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         details.journeyType ? `Journey Type: ${details.journeyType}` : '',
         details.pickupLocation ? `Pickup: ${details.pickupLocation}` : '',
         details.destination ? `Destination: ${details.destination}` : '',
-        details.travelDate ? `Travel Date: ${details.travelDate}` : '',
+        details.travelDate
+          ? `Travel Date: ${details.travelDate}${details.pickupTime ? ` at ${details.pickupTime}` : ''}`
+          : '',
+        details.tripMode ? `Trip Type: ${details.tripMode}` : '',
+        details.tripMode === 'Round Trip' && (details.returnDate || details.returnTime)
+          ? `Return: ${details.returnDate || 'Same Day'}${details.returnTime ? ` at ${details.returnTime}` : ''}`
+          : details.returnDate
+            ? `Return Date: ${details.returnDate}`
+            : '',
         details.passengers ? `Passengers: ${details.passengers}` : '',
         details.message ? `Notes: ${details.message}` : '',
       ].filter(Boolean);

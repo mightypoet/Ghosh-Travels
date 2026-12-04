@@ -701,14 +701,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <div className="space-y-4">
             <button
               onClick={() => handleNavClick('home')}
-              className="inline-flex items-center gap-2.5 text-left cursor-pointer"
+              className="inline-flex items-center px-3.5 py-2 rounded-xl bg-white border border-neutral-200 shadow-sm text-left cursor-pointer"
+              aria-label="Ghosh Travels Home"
             >
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full border-2 border-[#E9AD18] bg-[#151515] text-[#FFD21F] font-display font-extrabold text-sm">
-                GT
-              </span>
-              <span className="font-display font-extrabold text-xl tracking-tight text-[#151515]">
-                Ghosh <span className="text-[#E9AD18]">Travels</span>
-              </span>
+              <GhoshLogo />
             </button>
             <p className="text-sm text-neutral-600 leading-relaxed">
               With the goal to introduce comfort and sophistication in the lives of the people, we at

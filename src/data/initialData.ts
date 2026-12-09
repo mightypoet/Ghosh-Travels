@@ -783,7 +783,75 @@ export const INITIAL_JOBS: JobOpening[] = [
   },
 ];
 
+export const DEFAULT_SEO_BLOG_POST: BlogPost = {
+  id: 'seed-kolkata-car-tempo-volvo-guide',
+  slug: 'complete-guide-car-tempo-traveller-ac-volvo-coach-rental-kolkata',
+  title: 'Complete Guide to Car, Tempo Traveller & AC Volvo Coach Rental in Kolkata',
+  category: 'Car Rental Guides',
+  cover_image: ASSET_IMAGES.volvoCoach,
+  excerpt:
+    'Everything you need to know about booking chauffeur-driven sedans, luxury wedding cars, 20-seater AC Tempo Travellers, and AC Volvo coaches in Kolkata for airport pickups, corporate travel, and outstation tours.',
+  seo_keywords: [
+    'car rental in Kolkata',
+    'Kolkata airport cab pickup',
+    'luxury wedding car hire Kolkata',
+    '20-seater AC Tempo Traveller on rent',
+    'AC Volvo bus rental Kolkata',
+    'corporate car booking Salt Lake Sector V',
+    'outstation cab from Kolkata to Digha',
+    'Maniktala car rental',
+  ],
+  content: `Planning group travel, an executive itinerary, or a family getaway starts with choosing the right vehicle and a dependable local fleet operator. Whether you need a punctual **car rental in Kolkata** for a business meeting or a spacious chartered coach for a 45-member family pilgrimage, this comprehensive guide walks you through vehicle selection, local packages, and outstation planning across West Bengal and East India.
+
+## 1. Choosing the Right Vehicle for Local City Travel & Airport Transfers
+
+Kolkata's traffic corridors—from North Kolkata and Park Street to New Town and EM Bypass—demand experienced chauffeurs who know alternate routes and timing windows.
+
+- **Hatchbacks & Executive Sedans (Swift Dzire, Honda City, Corolla Altis, Toyota Camry):** Ideal for solo travellers, couples, and 3–4 passenger families looking for comfortable 10 Hours / 100 KM local city packages or point-to-point transfers.
+- **Kolkata Airport Cab Pickup (NSCBI Airport – CCU):** Pre-booked chauffeur pickups eliminate surge pricing and arrival-gate queues. Sharing your flight number lets our dispatch desk track delays and stage your vehicle right outside the terminal.
+- **Maniktala Car Rental & Central Dispatch:** Operating from **46, Raja Dinendra Street, Maniktala**, Ghosh Travels ensures rapid vehicle reporting across North Kolkata, Shyambazar, Sealdah Station, Howrah Junction, Salt Lake, and South Kolkata.
+
+## 2. Corporate Car Booking in Salt Lake Sector V, Rajarhat & New Town
+
+Modern IT parks, government-sponsored agencies, and enterprise offices cannot afford last-minute cancellations or inconsistent cab quality. Dedicated **corporate car booking in Salt Lake Sector V** and Rajarhat provides:
+
+1. **Uniformed, route-verified chauffeurs** trained in executive etiquette and punctuality.
+2. **VIP delegate fleet options** including Toyota Fortuner, Skoda Superb, BMW 5 Series, Audi A6, and Mercedes-Benz E-Class.
+3. **Structured billing and 24/7 dispatch coordination** for multi-day conferences, airport shuttles, and daily leadership commutes.
+
+## 3. Luxury Wedding Car Hire in Kolkata
+
+From traditional North Kolkata heritage venues to star hotels along EM Bypass, your wedding entry deserves timeless elegance. With **luxury wedding car hire in Kolkata**, couples and families can choose between flagship BMW, Audi, and Mercedes-Benz sedans, SUVs for the groom's procession, or classic Ambassadors for vintage Bengali ceremony themes.
+
+> **Booking Tip:** During peak Bengali wedding months (November to February and April to May), reserve your preferred luxury model 2–3 weeks ahead and share your floral ribbon palette early so decoration is completed prior to pickup.
+
+## 4. Group Travel: 20-Seater AC Tempo Traveller on Rent & Mini Buses
+
+When travelling with 10 to 26 people—such as joint families, school excursions, wedding guests, or corporate offsites—splitting into four separate cars increases fuel costs and breaks up the fun. Booking a **20-seater AC Tempo Traveller on rent** (alongside 13-seater Tata Winger, 16-seater, and 26-seater options) keeps everyone together with pushback seats, generous overhead and rear luggage racks, and powerful multi-vent air conditioning built for Bengal summers.
+
+## 5. Large-Group Charter: AC Volvo Bus Rental in Kolkata
+
+For 35 to 50+ passengers attending destination weddings, institutional conferences, college tours, or multi-day East India itineraries, an **AC Volvo bus rental in Kolkata** delivers unmatched highway comfort. Air-suspension ride quality, wide panoramic windows, reclining pushback seating, and dedicated undercarriage luggage bays ensure even overnight journeys feel effortless.
+
+## 6. Popular Outstation Cab Routes from Kolkata
+
+Booking a chauffeur-driven **outstation cab from Kolkata to Digha, Mandarmani, Puri, and Tarapith** gives your group complete door-to-door convenience and flexible meal or sightseeing stops:
+
+- **Digha & Mandarmani (180–185 km · ~4.5 hrs):** Leave Kolkata around 5:30 AM via Kona Expressway and NH16 to reach the beach before midday. SUVs (Innova/Fortuner) and 16–20 seater Tempo Travellers are the top picks.
+- **Tarapith & Shantiniketan (215–225 km · ~5.5 hrs):** Ideal for senior-citizen-friendly family darshan at Maa Tara Temple, with an optional afternoon stop at Bolpur Shantiniketan.
+- **Puri, Konark & Bhubaneswar (~500 km · Overnight / Multi-Day):** Best experienced in a Toyota Innova, 20-seater AC Tempo Traveller, or Chartered AC Volvo Coach so everyone arrives rested for Shree Jagannath Temple darshan and the Marine Drive coastal highway.
+
+## How to Get an Instant Custom Quotation
+
+Ready to plan your next ride? Share your **pickup location, destination, travel date, return schedule (for round trips), and passenger count** through our online booking portal or call our 24x7 dispatch desk at **+91 90512 22248**. Under the direct supervision of Mr. Partha Ghosh, our team will confirm vehicle availability and send a transparent, tailored tariff quotation.`,
+  author: 'Ghosh Travels Editorial Desk',
+  created_at: '2026-12-01T09:30:00Z',
+  read_time: '6 min read',
+  published: true,
+};
+
 export const INITIAL_BLOGS: BlogPost[] = [
+  DEFAULT_SEO_BLOG_POST,
   {
     id: 'blog-1',
     slug: 'complete-guide-luxury-car-rental-kolkata-weddings-events',
@@ -792,6 +860,11 @@ export const INITIAL_BLOGS: BlogPost[] = [
     cover_image: ASSET_IMAGES.weddingCar,
     excerpt:
       'Planning a grand wedding ceremony or hosting corporate dignitaries in Kolkata? Learn how to choose the right chauffeur-driven BMW, Audi, or Mercedes-Benz sedan.',
+    seo_keywords: [
+      'luxury wedding car hire Kolkata',
+      'BMW Audi Mercedes rental Kolkata',
+      'chauffeur-driven wedding cars',
+    ],
     content: [
       'Whether it is a traditional Bengali wedding in North Kolkata, a grand reception at a star hotel on EM Bypass, or a high-profile corporate summit in New Town, arriving in a chauffeur-driven luxury car sets an unmistakable tone of elegance.',
       'At Ghosh Travels, our luxury fleet includes the BMW 5 Series, BMW 7 Series, Audi A6, Audi Q7, and Mercedes-Benz E-Class. Each vehicle is thoroughly detailed before dispatch and driven by an experienced, uniformed chauffeur familiar with Kolkata’s ceremonial venues and business corridors.',
@@ -811,6 +884,11 @@ export const INITIAL_BLOGS: BlogPost[] = [
     cover_image: ASSET_IMAGES.tempoTraveller,
     excerpt:
       'Planning a coastal weekend getaway from Kolkata with family or colleagues? Compare seating comfort, luggage space, and highway convenience for Digha and Mandarmani.',
+    seo_keywords: [
+      'outstation cab from Kolkata to Digha',
+      'Mandarmani road trip car rental',
+      '20-seater AC Tempo Traveller on rent',
+    ],
     content: [
       'Digha and Mandarmani remain the most loved weekend coastal escapes from Kolkata. Departing early in the morning from Maniktala, Salt Lake, or Howrah via Kona Expressway and NH16 allows you to reach the sea breeze in roughly 4 to 4.5 hours.',
       'For families of 4 to 6 passengers, an SUV or MUV such as the Toyota Innova, Toyota Fortuner, or Mahindra XUV offers plush suspension, generous boot space, and effortless highway cruising.',
@@ -830,6 +908,11 @@ export const INITIAL_BLOGS: BlogPost[] = [
     cover_image: ASSET_IMAGES.chauffeurCorporate,
     excerpt:
       'From Netaji Subhash Chandra Bose International Airport pickups to multi-day conference shuttles, discover how structured fleet management streamlines corporate mobility.',
+    seo_keywords: [
+      'corporate car booking Salt Lake Sector V',
+      'Kolkata airport cab pickup',
+      'car rental in Kolkata',
+    ],
     content: [
       'Coordinate-heavy corporate events, visiting international delegates, and daily executive movements require absolute punctuality. Relying on ad-hoc ride-hailing apps during peak office hours in Salt Lake Sector V, Rajarhat, or Park Street often leads to last-minute cancellations and inconsistent vehicle quality.',
       'Under the management of Mr. Partha Ghosh, Ghosh Travels partners with government-sponsored agencies, institutional bodies, and B2C enterprises to deliver dependable corporate transportation across Kolkata.',
@@ -848,6 +931,11 @@ export const INITIAL_BLOGS: BlogPost[] = [
     cover_image: ASSET_IMAGES.volvoCoach,
     excerpt:
       'Helpful travel tips for senior citizens and families booking chauffeur-driven cars or mini buses for temple visits to Tarapith and Jagannath Puri.',
+    seo_keywords: [
+      'outstation cab from Kolkata to Tarapith',
+      'Kolkata to Puri Volvo bus rental',
+      'AC Volvo bus rental Kolkata',
+    ],
     content: [
       'Spiritual journeys with elders and children call for patient, experienced chauffeurs and well-maintained air-conditioned vehicles. Two of the most requested pilgrimage routes from Kolkata are Maa Tara Temple in Tarapith (Birbhum) and Shree Jagannath Temple in Puri (Odisha).',
       'For a Tarapith trip, departing Kolkata around 5:30 AM via NH19 allows you to complete darshan comfortably and optionally visit Bolpur Shantiniketan on the return leg.',

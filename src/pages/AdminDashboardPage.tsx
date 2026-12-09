@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bold,
   Briefcase,
   Car,
   Check,
@@ -7,26 +8,38 @@ import {
   Copy,
   Database,
   Edit3,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
+  Heading2,
+  Heading3,
+  Image as ImageIcon,
   IndianRupee,
+  Italic,
   LayoutDashboard,
+  Link2,
+  List,
+  ListOrdered,
   Loader2,
   Lock,
   LogOut,
   Phone,
   Plus,
+  Quote,
   RefreshCw,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
+import { MarkdownRenderer } from '../components/MarkdownRenderer';
 import { ResilientImage } from '../components/ResilientImage';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { useApp } from '../context/AppContext';
-import { ASSET_IMAGES } from '../data/initialData';
+import { ASSET_IMAGES, DEFAULT_SEO_BLOG_POST } from '../data/initialData';
 import { sanitizeMediaUrl, supabase } from '../lib/supabase';
 import {
   BlogCategory,
@@ -88,12 +101,16 @@ create table if not exists public.blogs (
   cover_image text,
   excerpt text,
   content text not null,
+  seo_keywords text[] not null default '{}',
   published boolean not null default false,
   author text default 'Ghosh Travels Editorial Desk',
   read_time text default '4 min read',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Safe migration if public.blogs already exists
+alter table public.blogs add column if not exists seo_keywords text[] not null default '{}';
 
 alter table public.enquiries enable row level security;
 alter table public.blogs enable row level security;
@@ -132,6 +149,33 @@ create policy "Admins can delete blogs" on public.blogs
     lower(auth.jwt() ->> 'email') in ('rohan00as@gmail.com', 'ghoshgroup3@gmail.com', 'tanmoyroy820@gmail.com')
   );
 
+-- Supabase Storage bucket for blog cover images
+insert into storage.buckets (id, name, public)
+values ('blog-images', 'blog-images', true)
+on conflict (id) do update set public = true;
+
+create policy "Public can view blog images" on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'blog-images');
+create policy "Admins can upload blog images" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'blog-images'
+    and lower(auth.jwt() ->> 'email') in ('rohan00as@gmail.com', 'ghoshgroup3@gmail.com', 'tanmoyroy820@gmail.com')
+  );
+create policy "Admins can update blog images" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'blog-images'
+    and lower(auth.jwt() ->> 'email') in ('rohan00as@gmail.com', 'ghoshgroup3@gmail.com', 'tanmoyroy820@gmail.com')
+  );
+create policy "Admins can delete blog images" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'blog-images'
+    and lower(auth.jwt() ->> 'email') in ('rohan00as@gmail.com', 'ghoshgroup3@gmail.com', 'tanmoyroy820@gmail.com')
+  );
+
 -- Enable Realtime on enquiries
 alter publication supabase_realtime add table public.enquiries;`;
 
@@ -143,6 +187,7 @@ const ALLOWED_ADMIN_EMAILS = [
 
 export const AdminDashboardPage: React.FC = () => {
   const {
+    navigate,
     supabaseReady,
     adminUser,
     authLoading,
@@ -166,6 +211,8 @@ export const AdminDashboardPage: React.FC = () => {
     saveBlogPost,
     toggleBlogPublished,
     deleteBlogPost,
+    uploadBlogImage,
+    seedDefaultBlogPost,
     addOrUpdateVehicle,
     toggleVehicleActive,
     updateService,
@@ -219,15 +266,21 @@ export const AdminDashboardPage: React.FC = () => {
   const [blogSlug, setBlogSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [blogCategory, setBlogCategory] = useState<BlogCategory | string>('Car Rental Guides');
-  const [blogCoverImage, setBlogCoverImage] = useState(ASSET_IMAGES.luxurySedans);
+  const [blogKeywords, setBlogKeywords] = useState('');
+  const [blogCoverImage, setBlogCoverImage] = useState(ASSET_IMAGES.volvoCoach);
   const [blogExcerpt, setBlogExcerpt] = useState('');
   const [blogContent, setBlogContent] = useState('');
   const [blogPublished, setBlogPublished] = useState(true);
+  const [blogEditorMode, setBlogEditorMode] = useState<'write' | 'preview'>('write');
+  const [blogImageUploading, setBlogImageUploading] = useState(false);
+  const [blogUploadError, setBlogUploadError] = useState('');
+  const [seedingBlog, setSeedingBlog] = useState(false);
   const [blogSaving, setBlogSaving] = useState(false);
   const [blogFormMessage, setBlogFormMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
   );
   const [confirmDeleteBlogId, setConfirmDeleteBlogId] = useState<string | null>(null);
+  const blogContentRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Site settings & SQL copy state
   const [settingsForm, setSettingsForm] = useState(siteSettings);
@@ -478,16 +531,33 @@ export const AdminDashboardPage: React.FC = () => {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
 
+  const parseKeywordList = (raw: string): string[] => {
+    const seen = new Set<string>();
+    return raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => {
+        if (!item) return false;
+        const lower = item.toLowerCase();
+        if (seen.has(lower)) return false;
+        seen.add(lower);
+        return true;
+      });
+  };
+
   const resetBlogForm = () => {
     setEditingBlogId(null);
     setBlogTitle('');
     setBlogSlug('');
     setSlugTouched(false);
     setBlogCategory('Car Rental Guides');
-    setBlogCoverImage(ASSET_IMAGES.luxurySedans);
+    setBlogKeywords('');
+    setBlogCoverImage(ASSET_IMAGES.volvoCoach);
     setBlogExcerpt('');
     setBlogContent('');
     setBlogPublished(true);
+    setBlogEditorMode('write');
+    setBlogUploadError('');
   };
 
   const startEditBlog = (post: BlogPost) => {
@@ -496,11 +566,77 @@ export const AdminDashboardPage: React.FC = () => {
     setBlogSlug(post.slug);
     setSlugTouched(true);
     setBlogCategory(post.category);
+    setBlogKeywords((post.seo_keywords || []).join(', '));
     setBlogCoverImage(post.cover_image);
     setBlogExcerpt(post.excerpt);
     setBlogContent(post.content);
     setBlogPublished(post.published);
+    setBlogEditorMode('write');
+    setBlogUploadError('');
     setBlogFormMessage(null);
+  };
+
+  const applyMarkdownFormat = (prefix: string, suffix = '', placeholder = 'text') => {
+    const textarea = blogContentRef.current;
+    if (!textarea) {
+      setBlogContent((prev) => `${prev}${prev ? '\n' : ''}${prefix}${placeholder}${suffix}`);
+      return;
+    }
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = blogContent.slice(start, end) || placeholder;
+    const nextValue =
+      blogContent.slice(0, start) + prefix + selected + suffix + blogContent.slice(end);
+    setBlogContent(nextValue);
+
+    requestAnimationFrame(() => {
+      textarea.focus();
+      const cursorStart = start + prefix.length;
+      const cursorEnd = cursorStart + selected.length;
+      textarea.setSelectionRange(cursorStart, cursorEnd);
+    });
+  };
+
+  const handleBlogImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setBlogUploadError('');
+    setBlogImageUploading(true);
+    try {
+      const publicUrl = await uploadBlogImage(file);
+      setBlogCoverImage(publicUrl);
+      setBlogFormMessage({
+        type: 'ok',
+        text: 'Cover image uploaded to Supabase Storage (blog-images).',
+      });
+    } catch (err) {
+      setBlogUploadError(
+        err instanceof Error ? err.message : 'Unable to upload image to blog-images bucket.'
+      );
+    } finally {
+      setBlogImageUploading(false);
+    }
+  };
+
+  const handleSeedDefaultBlog = async () => {
+    setBlogFormMessage(null);
+    setSeedingBlog(true);
+    try {
+      await seedDefaultBlogPost();
+      setBlogFormMessage({
+        type: 'ok',
+        text: 'Default Kolkata Car, Tempo Traveller & AC Volvo SEO guide published to Supabase.',
+      });
+    } catch (err) {
+      setBlogFormMessage({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to seed default blog post.',
+      });
+    } finally {
+      setSeedingBlog(false);
+    }
   };
 
   const handleSaveBlog = async (e: React.FormEvent) => {
@@ -526,6 +662,7 @@ export const AdminDashboardPage: React.FC = () => {
         cover_image: blogCoverImage,
         excerpt: blogExcerpt || blogTitle,
         content: blogContent,
+        seo_keywords: parseKeywordList(blogKeywords),
         published: blogPublished,
       });
       setBlogFormMessage({
@@ -923,20 +1060,26 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* 3. FULL BLOG MANAGER (SUPABASE BLOGS TABLE) */}
+        {/* 3. FULL BLOG MANAGER (SUPABASE BLOGS TABLE + BLOG-IMAGES STORAGE) */}
         {activeTab === 'blogs' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-5">
-              <div className="bg-white rounded-2xl p-6 border border-neutral-200 space-y-4 sticky top-32">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-display font-bold text-lg text-[#151515]">
-                    {editingBlogId ? 'Edit Blog Post' : 'Create Blog Post'}
-                  </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-6">
+              <div className="bg-white rounded-2xl p-6 border border-neutral-200 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display font-bold text-lg text-[#151515]">
+                      {editingBlogId ? 'Edit Blog Post' : 'Create Blog Post'}
+                    </h2>
+                    <p className="text-[11px] text-neutral-500">
+                      Saves directly to Supabase <code className="font-mono-num">public.blogs</code>{' '}
+                      &amp; <code className="font-mono-num">blog-images</code> bucket
+                    </p>
+                  </div>
                   {editingBlogId && (
                     <button
                       type="button"
                       onClick={resetBlogForm}
-                      className="text-xs text-neutral-500 hover:text-[#151515] cursor-pointer"
+                      className="text-xs font-semibold text-neutral-600 hover:text-[#151515] px-2.5 py-1.5 rounded-lg bg-[#F4F4F4] cursor-pointer"
                     >
                       + New Post
                     </button>
@@ -955,9 +1098,11 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
                 )}
 
-                <form onSubmit={handleSaveBlog} className="space-y-3.5 text-xs">
+                <form onSubmit={handleSaveBlog} className="space-y-4 text-xs">
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">Title *</label>
+                    <label className="block font-semibold text-neutral-700 mb-1">
+                      Article Title *
+                    </label>
                     <input
                       type="text"
                       required
@@ -969,13 +1114,15 @@ export const AdminDashboardPage: React.FC = () => {
                           setBlogSlug(generateSlug(val));
                         }
                       }}
-                      placeholder="e.g. Best Wedding Cars in Kolkata for 2026"
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-300"
+                      placeholder="e.g. Best Wedding Cars & AC Volvo Coaches in Kolkata"
+                      className="w-full px-3 py-2.5 rounded-lg border border-neutral-300 focus:outline-none focus:border-[#E9AD18]"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">Slug *</label>
+                    <label className="block font-semibold text-neutral-700 mb-1">
+                      URL Slug * <span className="font-normal text-neutral-400">(/blog/slug)</span>
+                    </label>
                     <input
                       type="text"
                       required
@@ -984,8 +1131,8 @@ export const AdminDashboardPage: React.FC = () => {
                         setSlugTouched(true);
                         setBlogSlug(generateSlug(e.target.value));
                       }}
-                      placeholder="best-wedding-cars-kolkata-2026"
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-300 font-mono-num"
+                      placeholder="best-wedding-cars-kolkata"
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-300 font-mono-num focus:outline-none focus:border-[#E9AD18]"
                     />
                   </div>
 
@@ -995,7 +1142,7 @@ export const AdminDashboardPage: React.FC = () => {
                       <select
                         value={blogCategory}
                         onChange={(e) => setBlogCategory(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-neutral-300"
+                        className="w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white focus:outline-none focus:border-[#E9AD18]"
                       >
                         <option value="Car Rental Guides">Car Rental Guides</option>
                         <option value="Outstation Guides">Outstation Guides</option>
@@ -1013,7 +1160,7 @@ export const AdminDashboardPage: React.FC = () => {
                           className="w-4 h-4 accent-[#151515]"
                         />
                         <span className="font-semibold text-[#151515]">
-                          Published (Live on Blog)
+                          Published (Visible on /blog)
                         </span>
                       </label>
                     </div>
@@ -1021,64 +1168,244 @@ export const AdminDashboardPage: React.FC = () => {
 
                   <div>
                     <label className="block font-semibold text-neutral-700 mb-1">
-                      Cover Image URL
+                      SEO Keywords{' '}
+                      <span className="font-normal text-neutral-400">(comma-separated)</span>
                     </label>
+                    <input
+                      type="text"
+                      value={blogKeywords}
+                      onChange={(e) => setBlogKeywords(e.target.value)}
+                      placeholder="car rental in Kolkata, Kolkata airport cab pickup, AC Volvo bus rental Kolkata"
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-300 focus:outline-none focus:border-[#E9AD18]"
+                    />
+                    {parseKeywordList(blogKeywords).length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {parseKeywordList(blogKeywords).map((kw) => (
+                          <span
+                            key={kw}
+                            className="px-2 py-0.5 rounded bg-[#F4F4F4] border border-neutral-200 text-[11px] text-neutral-700"
+                          >
+                            #{kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Cover Image Upload (Supabase Storage) + URL + Live Preview */}
+                  <div className="p-3.5 rounded-xl bg-[#FAFAFA] border border-neutral-200 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="font-semibold text-neutral-800 inline-flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5 text-[#E9AD18]" />
+                        <span>Cover Image</span>
+                      </label>
+                      <label
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-display font-bold transition-colors ${
+                          blogImageUploading
+                            ? 'bg-neutral-200 text-neutral-500 cursor-wait'
+                            : 'bg-[#151515] hover:bg-[#2a2a2a] text-[#FFD21F] cursor-pointer'
+                        }`}
+                      >
+                        {blogImageUploading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {blogImageUploading ? 'Uploading...' : 'Upload to blog-images'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                          onChange={handleBlogImageUpload}
+                          disabled={blogImageUploading}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    {blogUploadError && (
+                      <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px]">
+                        {blogUploadError}
+                      </div>
+                    )}
+
                     <input
                       type="text"
                       value={blogCoverImage}
                       onChange={(e) => setBlogCoverImage(e.target.value)}
-                      placeholder="https://... or /src/assets/images/..."
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-300"
+                      placeholder="Paste image URL (https://...) or upload a cover photo above"
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white focus:outline-none focus:border-[#E9AD18]"
                     />
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+
+                    <div className="flex flex-wrap gap-1.5">
                       {[
+                        { label: 'Volvo Coach', url: ASSET_IMAGES.volvoCoach },
+                        { label: 'Tempo Traveller', url: ASSET_IMAGES.tempoTraveller },
                         { label: 'Luxury Sedans', url: ASSET_IMAGES.luxurySedans },
                         { label: 'Fortuner SUV', url: ASSET_IMAGES.fortunerHero },
                         { label: 'Wedding Car', url: ASSET_IMAGES.weddingCar },
-                        { label: 'Volvo Coach', url: ASSET_IMAGES.volvoCoach },
                       ].map((preset) => (
                         <button
                           key={preset.label}
                           type="button"
                           onClick={() => setBlogCoverImage(preset.url)}
-                          className="px-2 py-1 rounded bg-[#F4F4F4] hover:bg-neutral-200 text-[11px] text-neutral-700 cursor-pointer"
+                          className={`px-2 py-1 rounded text-[11px] transition-colors cursor-pointer ${
+                            blogCoverImage === preset.url
+                              ? 'bg-[#FFD21F] text-[#151515] font-semibold'
+                              : 'bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-700'
+                          }`}
                         >
                           {preset.label}
                         </button>
                       ))}
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1">Excerpt</label>
-                    <textarea
-                      rows={2}
-                      value={blogExcerpt}
-                      onChange={(e) => setBlogExcerpt(e.target.value)}
-                      placeholder="Short summary displayed on blog cards..."
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-300"
-                    />
+                    {/* Live Cover Preview */}
+                    <div className="rounded-lg overflow-hidden border border-neutral-200 bg-neutral-100 aspect-16/9 relative">
+                      <ResilientImage
+                        src={sanitizeMediaUrl(blogCoverImage, ASSET_IMAGES.volvoCoach)}
+                        alt={blogTitle || 'Blog cover preview'}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-[#151515]/80 text-[#FFD21F] text-[10px] font-display font-bold uppercase tracking-wider">
+                        Live Cover Preview
+                      </span>
+                    </div>
                   </div>
 
                   <div>
                     <label className="block font-semibold text-neutral-700 mb-1">
-                      Content * (Separate paragraphs with blank lines)
+                      Excerpt / Meta Description
                     </label>
                     <textarea
-                      rows={6}
-                      required
-                      value={blogContent}
-                      onChange={(e) => setBlogContent(e.target.value)}
-                      placeholder="Write the full article prose here..."
-                      className="w-full px-3 py-2 rounded-lg border border-neutral-300"
+                      rows={2}
+                      value={blogExcerpt}
+                      onChange={(e) => setBlogExcerpt(e.target.value)}
+                      placeholder="Concise 1–2 sentence summary shown on blog cards and search previews..."
+                      className="w-full px-3 py-2 rounded-lg border border-neutral-300 focus:outline-none focus:border-[#E9AD18]"
                     />
                   </div>
 
-                  <div className="flex gap-2">
+                  {/* Full Content Markdown Editor with Toolbar & Preview */}
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="font-semibold text-neutral-700">
+                        Full Article Content * <span className="font-normal text-neutral-400">(Markdown)</span>
+                      </label>
+                      <div className="inline-flex rounded-lg border border-neutral-200 overflow-hidden bg-[#F4F4F4]">
+                        <button
+                          type="button"
+                          onClick={() => setBlogEditorMode('write')}
+                          className={`px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                            blogEditorMode === 'write'
+                              ? 'bg-[#151515] text-[#FFD21F]'
+                              : 'text-neutral-600 hover:text-[#151515]'
+                          }`}
+                        >
+                          Write
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBlogEditorMode('preview')}
+                          className={`px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                            blogEditorMode === 'preview'
+                              ? 'bg-[#151515] text-[#FFD21F]'
+                              : 'text-neutral-600 hover:text-[#151515]'
+                          }`}
+                        >
+                          Preview
+                        </button>
+                      </div>
+                    </div>
+
+                    {blogEditorMode === 'write' ? (
+                      <div className="border border-neutral-300 rounded-lg overflow-hidden focus-within:border-[#E9AD18]">
+                        <div className="flex flex-wrap items-center gap-1 px-2 py-1.5 bg-[#F4F4F4] border-b border-neutral-200">
+                          {[
+                            {
+                              label: 'H2 Heading',
+                              icon: Heading2,
+                              action: () => applyMarkdownFormat('\n## ', '\n', 'Section Heading'),
+                            },
+                            {
+                              label: 'H3 Subheading',
+                              icon: Heading3,
+                              action: () => applyMarkdownFormat('\n### ', '\n', 'Subheading'),
+                            },
+                            {
+                              label: 'Bold',
+                              icon: Bold,
+                              action: () => applyMarkdownFormat('**', '**', 'bold text'),
+                            },
+                            {
+                              label: 'Italic',
+                              icon: Italic,
+                              action: () => applyMarkdownFormat('*', '*', 'italic text'),
+                            },
+                            {
+                              label: 'Bullet List',
+                              icon: List,
+                              action: () => applyMarkdownFormat('\n- ', '', 'List item'),
+                            },
+                            {
+                              label: 'Numbered List',
+                              icon: ListOrdered,
+                              action: () => applyMarkdownFormat('\n1. ', '', 'Step item'),
+                            },
+                            {
+                              label: 'Quote',
+                              icon: Quote,
+                              action: () => applyMarkdownFormat('\n> ', '', 'Highlighted quote'),
+                            },
+                            {
+                              label: 'Link',
+                              icon: Link2,
+                              action: () =>
+                                applyMarkdownFormat('[', '](https://ghoshtravels.com)', 'link label'),
+                            },
+                          ].map((tool) => {
+                            const IconComp = tool.icon;
+                            return (
+                              <button
+                                key={tool.label}
+                                type="button"
+                                onClick={tool.action}
+                                title={tool.label}
+                                className="p-1.5 rounded hover:bg-white text-neutral-700 hover:text-[#151515] cursor-pointer"
+                              >
+                                <IconComp className="w-3.5 h-3.5" />
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <textarea
+                          ref={blogContentRef}
+                          rows={10}
+                          required
+                          value={blogContent}
+                          onChange={(e) => setBlogContent(e.target.value)}
+                          placeholder="Write your article using Markdown headings (##), bold (**text**), bullet lists (-), and quotes (>)..."
+                          className="w-full px-3 py-2.5 text-xs focus:outline-none bg-white font-sans leading-relaxed"
+                        />
+                      </div>
+                    ) : (
+                      <div className="min-h-[240px] max-h-[420px] overflow-y-auto p-4 rounded-lg border border-neutral-200 bg-[#FAFAFA]">
+                        <MarkdownRenderer
+                          content={
+                            blogContent.trim() ||
+                            '_Start writing in the Write tab to preview formatted headings, lists, and emphasis._'
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2 pt-1">
                     <button
                       type="submit"
-                      disabled={blogSaving}
-                      className="flex-1 py-2.5 rounded-lg bg-[#FFD21F] hover:bg-[#E9AD18] text-[#151515] font-display font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      disabled={blogSaving || blogImageUploading}
+                      className="flex-1 py-2.5 rounded-lg bg-[#FFD21F] hover:bg-[#E9AD18] disabled:opacity-60 text-[#151515] font-display font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
                     >
                       {blogSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       <span>{editingBlogId ? 'Update Blog Post' : 'Save Blog Post'}</span>
@@ -1097,12 +1424,34 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="lg:col-span-7 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-display font-extrabold text-[#151515]">
-                  All Blog Posts ({blogs.length})
-                </h2>
-                {blogsLoading && <Loader2 className="w-4 h-4 animate-spin text-[#E9AD18]" />}
+            <div className="lg:col-span-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-display font-extrabold text-[#151515]">
+                    All Blog Posts ({blogs.length})
+                  </h2>
+                  <p className="text-xs text-neutral-500">
+                    Manage published guides and drafts displayed on /blog
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {!blogs.some((b) => b.slug === DEFAULT_SEO_BLOG_POST.slug) && (
+                    <button
+                      type="button"
+                      onClick={handleSeedDefaultBlog}
+                      disabled={seedingBlog}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#151515] hover:bg-[#2a2a2a] text-[#FFD21F] text-xs font-display font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {seedingBlog ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
+                      <span>Seed Default SEO Guide</span>
+                    </button>
+                  )}
+                  {blogsLoading && <Loader2 className="w-4 h-4 animate-spin text-[#E9AD18]" />}
+                </div>
               </div>
 
               {blogsError && (
@@ -1112,97 +1461,157 @@ export const AdminDashboardPage: React.FC = () => {
               )}
 
               {blogs.length === 0 && !blogsLoading ? (
-                <div className="bg-white rounded-xl p-10 border border-neutral-200 text-center text-xs text-neutral-500">
-                  No blog posts found in the Supabase blogs table. Use the form on the left to
-                  publish your first article.
+                <div className="bg-white rounded-xl p-10 border border-neutral-200 text-center space-y-4">
+                  <p className="text-xs text-neutral-600 max-w-md mx-auto leading-relaxed">
+                    No blog posts found in your Supabase <code className="font-mono-num">blogs</code>{' '}
+                    table yet. Public visitors currently see the built-in Kolkata SEO guide fallback.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleSeedDefaultBlog}
+                    disabled={seedingBlog}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FFD21F] hover:bg-[#E9AD18] text-[#151515] text-xs font-display font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {seedingBlog ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>Publish Default SEO Guide to Supabase</span>
+                  </button>
                 </div>
               ) : (
                 blogs.map((b) => (
                   <div
                     key={b.id}
-                    className="bg-white rounded-xl p-5 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="bg-white rounded-xl p-5 border border-neutral-200 space-y-4"
                   >
                     <div className="flex gap-4 items-start">
-                      <div className="w-24 h-16 rounded-lg overflow-hidden bg-neutral-100 shrink-0">
+                      <div className="w-28 h-20 rounded-lg overflow-hidden bg-neutral-100 shrink-0 border border-neutral-200">
                         <ResilientImage
-                          src={sanitizeMediaUrl(b.cover_image, ASSET_IMAGES.luxurySedans)}
+                          src={sanitizeMediaUrl(b.cover_image, ASSET_IMAGES.volvoCoach)}
                           alt={b.title}
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
                           <span className="font-semibold text-[#E9AD18]">{b.category}</span>
                           <span>·</span>
-                          <span className={b.published ? 'text-emerald-700 font-semibold' : 'text-neutral-500'}>
+                          <span
+                            className={
+                              b.published ? 'text-emerald-700 font-semibold' : 'text-neutral-500'
+                            }
+                          >
                             {b.published ? 'Published' : 'Draft'}
                           </span>
                           <span>·</span>
-                          <span className="font-mono-num">/{b.slug}</span>
+                          <span>{b.read_time}</span>
                         </div>
-                        <h3 className="font-display font-bold text-sm text-[#151515]">{b.title}</h3>
+                        <h3 className="font-display font-bold text-sm text-[#151515] leading-snug">
+                          {b.title}
+                        </h3>
+                        <p className="text-[11px] font-mono-num text-neutral-400 truncate">
+                          /blog/{b.slug}
+                        </p>
                         <p className="text-xs text-neutral-500 line-clamp-2">{b.excerpt}</p>
+                        {b.seo_keywords && b.seo_keywords.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {b.seo_keywords.slice(0, 4).map((kw) => (
+                              <span
+                                key={kw}
+                                className="px-1.5 py-0.5 rounded bg-[#F4F4F4] text-[10px] text-neutral-600"
+                              >
+                                #{kw}
+                              </span>
+                            ))}
+                            {b.seo_keywords.length > 4 && (
+                              <span className="text-[10px] text-neutral-400 self-center">
+                                +{b.seo_keywords.length - 4} more
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                      <button
-                        onClick={() => toggleBlogPublished(b.id, !b.published)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                          b.published
-                            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                            : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                        }`}
-                        title={b.published ? 'Unpublish' : 'Publish'}
-                      >
-                        {b.published ? (
-                          <>
-                            <EyeOff className="w-3.5 h-3.5" />
-                            <span>Unpublish</span>
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Publish</span>
-                          </>
+                    <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {b.published && (
+                          <button
+                            type="button"
+                            onClick={() => navigate('blog', undefined, b.slug)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4F4F4] hover:bg-neutral-200 text-[#151515] text-xs font-semibold cursor-pointer"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>View Live</span>
+                          </button>
                         )}
-                      </button>
-
-                      <button
-                        onClick={() => startEditBlog(b)}
-                        className="p-2 rounded-lg bg-[#F4F4F4] hover:bg-[#FFD21F] text-[#151515] cursor-pointer"
-                        aria-label="Edit blog post"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-
-                      {confirmDeleteBlogId === b.id ? (
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={async () => {
-                              await deleteBlogPost(b.id);
-                              setConfirmDeleteBlogId(null);
-                            }}
-                            className="px-2.5 py-1.5 rounded bg-red-600 text-white text-xs font-bold cursor-pointer"
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            onClick={() => setConfirmDeleteBlogId(null)}
-                            className="px-2 py-1.5 rounded bg-neutral-200 text-xs cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
                         <button
-                          onClick={() => setConfirmDeleteBlogId(b.id)}
-                          className="p-2 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                          aria-label="Delete blog post"
+                          type="button"
+                          onClick={() => toggleBlogPublished(b.id, !b.published)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                            b.published
+                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          }`}
+                          title={b.published ? 'Unpublish' : 'Publish'}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          {b.published ? (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" />
+                              <span>Unpublish</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Publish</span>
+                            </>
+                          )}
                         </button>
-                      )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => startEditBlog(b)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4F4F4] hover:bg-[#FFD21F] text-[#151515] text-xs font-semibold cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+
+                        {confirmDeleteBlogId === b.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await deleteBlogPost(b.id);
+                                setConfirmDeleteBlogId(null);
+                              }}
+                              className="px-2.5 py-1.5 rounded bg-red-600 text-white text-xs font-bold cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteBlogId(null)}
+                              className="px-2 py-1.5 rounded bg-neutral-200 text-xs cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteBlogId(b.id)}
+                            className="p-2 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            aria-label="Delete blog post"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))

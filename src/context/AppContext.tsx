@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import emailjs from '@emailjs/browser';
 import { User } from '@supabase/supabase-js';
 import {
+  DEFAULT_SEO_BLOG_POST,
   INITIAL_BLOGS,
   INITIAL_ENQUIRIES,
   INITIAL_JOBS,
@@ -34,6 +35,7 @@ export interface BlogInputPayload {
   excerpt: string;
   content: string;
   published: boolean;
+  seo_keywords?: string[];
   author?: string;
   read_time?: string;
 }
@@ -84,6 +86,8 @@ interface AppContextType {
   saveBlogPost: (payload: BlogInputPayload) => Promise<BlogPost>;
   toggleBlogPublished: (id: string, nextPublished: boolean) => Promise<void>;
   deleteBlogPost: (id: string) => Promise<void>;
+  uploadBlogImage: (file: File) => Promise<string>;
+  seedDefaultBlogPost: () => Promise<BlogPost>;
 
   // Fleet / Service / Tariff / Job / Settings Actions
   addOrUpdateVehicle: (vehicle: VehicleItem) => void;
@@ -271,7 +275,31 @@ function mapSupabaseEnquiry(row: Record<string, unknown>): EnquiryRecord {
   };
 }
 
+function estimateReadTime(content: string): string {
+  const words = content
+    .replace(/[#*_`>\-\[\]()]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const mins = Math.max(1, Math.ceil(words / 200));
+  return `${mins} min read`;
+}
+
+function parseKeywordsField(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item).trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    return raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 function mapSupabaseBlog(row: Record<string, unknown>): BlogPost {
+  const content = String(row.content || '');
   return {
     id: String(row.id || ''),
     title: String(row.title || ''),
@@ -279,13 +307,14 @@ function mapSupabaseBlog(row: Record<string, unknown>): BlogPost {
     category: String(row.category || 'Car Rental Guides'),
     cover_image: sanitizeMediaUrl(
       row.cover_image ? String(row.cover_image) : '',
-      '/src/assets/images/luxury_sedan_fleet_1794903445977.jpg'
+      '/src/assets/images/luxury_volvo_coach_1794903446819.jpg'
     ),
     excerpt: String(row.excerpt || ''),
-    content: String(row.content || ''),
+    content,
     published: Boolean(row.published),
+    seo_keywords: parseKeywordsField(row.seo_keywords),
     author: row.author ? String(row.author) : 'Ghosh Travels Editorial Desk',
-    read_time: row.read_time ? String(row.read_time) : '4 min read',
+    read_time: row.read_time ? String(row.read_time) : estimateReadTime(content),
     created_at: row.created_at ? String(row.created_at) : undefined,
     updated_at: row.updated_at ? String(row.updated_at) : undefined,
   };
@@ -512,8 +541,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (prefill) {
       setBookingPrefill(prefill);
     }
-    const nextBlogSlug =
-      blogSlug !== undefined ? blogSlug || null : page !== 'blog' ? null : activeBlogSlug;
+    const nextBlogSlug = page === 'blog' ? (blogSlug ? blogSlug.trim() : null) : null;
     setActiveBlogSlug(nextBlogSlug);
     setCurrentPage(page);
 
@@ -718,7 +746,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const fetchPublishedBlogs = useCallback(async (): Promise<BlogPost[]> => {
     if (!supabase) {
-      return blogsRef.current.filter((b) => b.published);
+      const localPublished = blogsRef.current.filter((b) => b.published);
+      return localPublished.length > 0 ? localPublished : [DEFAULT_SEO_BLOG_POST];
     }
     setBlogsLoading(true);
     setBlogsError(null);
@@ -731,12 +760,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (error) {
       setBlogsError(error.message);
       setBlogsLoading(false);
-      return [];
+      // Graceful fallback so public visitors still see the seeded SEO guide
+      const fallback = [DEFAULT_SEO_BLOG_POST];
+      setBlogs(fallback);
+      return fallback;
     }
     const mapped = (data || []).map((r) => mapSupabaseBlog(r as Record<string, unknown>));
-    setBlogs(mapped);
+    const finalPosts = mapped.length > 0 ? mapped : [DEFAULT_SEO_BLOG_POST];
+    setBlogs(finalPosts);
     setBlogsLoading(false);
-    return mapped;
+    return finalPosts;
   }, []);
 
   const fetchAllBlogs = useCallback(async (): Promise<BlogPost[]> => {
@@ -763,7 +796,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const fetchBlogBySlug = useCallback(async (slug: string): Promise<BlogPost | null> => {
     if (!supabase) {
-      return blogsRef.current.find((b) => b.slug === slug && b.published) || null;
+      return (
+        blogsRef.current.find((b) => b.slug === slug && b.published) ||
+        (slug === DEFAULT_SEO_BLOG_POST.slug ? DEFAULT_SEO_BLOG_POST : null)
+      );
     }
     const { data, error } = await supabase
       .from('blogs')
@@ -773,24 +809,84 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .maybeSingle();
 
     if (error || !data) {
+      if (slug === DEFAULT_SEO_BLOG_POST.slug) {
+        return DEFAULT_SEO_BLOG_POST;
+      }
       return null;
     }
     return mapSupabaseBlog(data as Record<string, unknown>);
   }, []);
 
+  const uploadBlogImage = async (file: File): Promise<string> => {
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/avif',
+    ];
+    if (!allowedTypes.includes(file.type)) {
+      throw new Error('Please upload a valid image file (JPG, PNG, WEBP, AVIF, or GIF).');
+    }
+    const maxBytes = 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      throw new Error('Image size must be 5 MB or smaller.');
+    }
+
+    if (!supabase) {
+      throw new Error(
+        'Supabase Storage is not configured. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY or paste an Image URL instead.'
+      );
+    }
+
+    const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const baseName = file.name
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 48);
+    const filePath = `covers/${Date.now()}-${baseName || 'blog-cover'}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('blog-images')
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type,
+      });
+
+    if (uploadError) {
+      throw new Error(
+        `Image upload failed: ${uploadError.message}. Ensure the 'blog-images' bucket and storage policies are created in Supabase.`
+      );
+    }
+
+    const { data: publicUrlData } = supabase.storage.from('blog-images').getPublicUrl(filePath);
+    if (!publicUrlData?.publicUrl) {
+      throw new Error('Image uploaded, but could not resolve public URL.');
+    }
+    return publicUrlData.publicUrl;
+  };
+
   const saveBlogPost = async (payload: BlogInputPayload): Promise<BlogPost> => {
     const cleanCover = sanitizeMediaUrl(
       payload.cover_image,
-      '/src/assets/images/luxury_sedan_fleet_1794903445977.jpg'
+      '/src/assets/images/luxury_volvo_coach_1794903446819.jpg'
     );
     const normalizedSlug = payload.slug
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/(^-|-$)/g, '');
+    const normalizedKeywords = (payload.seo_keywords || [])
+      .map((k) => k.trim())
+      .filter(Boolean);
+    const computedReadTime = payload.read_time?.trim() || estimateReadTime(payload.content);
 
     if (supabase) {
-      const dbRow = {
+      const client = supabase;
+      const dbRow: Record<string, unknown> = {
         title: payload.title.trim(),
         slug: normalizedSlug,
         category: payload.category,
@@ -798,29 +894,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         excerpt: payload.excerpt.trim(),
         content: payload.content.trim(),
         published: payload.published,
+        seo_keywords: normalizedKeywords,
         author: payload.author || 'Ghosh Travels Editorial Desk',
-        read_time: payload.read_time || '4 min read',
+        read_time: computedReadTime,
         updated_at: new Date().toISOString(),
       };
 
-      if (payload.id) {
-        const { data, error } = await supabase
-          .from('blogs')
-          .update(dbRow)
-          .eq('id', payload.id)
-          .select()
-          .single();
-        if (error) throw new Error(error.message);
-        const mapped = mapSupabaseBlog(data as Record<string, unknown>);
-        setBlogs((prev) => prev.map((b) => (b.id === mapped.id ? mapped : b)));
-        return mapped;
-      } else {
-        const { data, error } = await supabase.from('blogs').insert([dbRow]).select().single();
-        if (error) throw new Error(error.message);
-        const mapped = mapSupabaseBlog(data as Record<string, unknown>);
-        setBlogs((prev) => [mapped, ...prev]);
-        return mapped;
+      const executeMutation = async (row: Record<string, unknown>) => {
+        if (payload.id) {
+          return client.from('blogs').update(row).eq('id', payload.id).select().single();
+        }
+        return client.from('blogs').insert([row]).select().single();
+      };
+
+      let { data, error } = await executeMutation(dbRow);
+
+      // Graceful retry if live Supabase table has not added seo_keywords column yet
+      if (error && error.message.toLowerCase().includes('seo_keywords')) {
+        const { seo_keywords: _ignored, ...rowWithoutKeywords } = dbRow;
+        const retry = await executeMutation(rowWithoutKeywords);
+        data = retry.data;
+        error = retry.error;
       }
+
+      if (error) throw new Error(error.message);
+      const mapped = mapSupabaseBlog(data as Record<string, unknown>);
+      if ((!mapped.seo_keywords || mapped.seo_keywords.length === 0) && normalizedKeywords.length > 0) {
+        mapped.seo_keywords = normalizedKeywords;
+      }
+      setBlogs((prev) =>
+        payload.id
+          ? prev.map((b) => (b.id === mapped.id ? mapped : b))
+          : [mapped, ...prev.filter((b) => b.id !== mapped.id)]
+      );
+      return mapped;
     }
 
     const fallbackPost: BlogPost = {
@@ -832,8 +939,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       excerpt: payload.excerpt.trim(),
       content: payload.content.trim(),
       published: payload.published,
+      seo_keywords: normalizedKeywords,
       author: payload.author || 'Ghosh Travels Editorial Desk',
-      read_time: payload.read_time || '4 min read',
+      read_time: computedReadTime,
       created_at: new Date().toISOString(),
     };
     setBlogs((prev) => {
@@ -843,6 +951,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : [fallbackPost, ...prev];
     });
     return fallbackPost;
+  };
+
+  const seedDefaultBlogPost = async (): Promise<BlogPost> => {
+    return saveBlogPost({
+      title: DEFAULT_SEO_BLOG_POST.title,
+      slug: DEFAULT_SEO_BLOG_POST.slug,
+      category: DEFAULT_SEO_BLOG_POST.category,
+      cover_image: DEFAULT_SEO_BLOG_POST.cover_image,
+      excerpt: DEFAULT_SEO_BLOG_POST.excerpt,
+      content: DEFAULT_SEO_BLOG_POST.content,
+      published: true,
+      seo_keywords: DEFAULT_SEO_BLOG_POST.seo_keywords,
+      author: DEFAULT_SEO_BLOG_POST.author,
+      read_time: DEFAULT_SEO_BLOG_POST.read_time,
+    });
   };
 
   const toggleBlogPublished = async (id: string, nextPublished: boolean) => {
@@ -1004,6 +1127,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         saveBlogPost,
         toggleBlogPublished,
         deleteBlogPost,
+        uploadBlogImage,
+        seedDefaultBlogPost,
         addOrUpdateVehicle,
         toggleVehicleActive,
         updateService,

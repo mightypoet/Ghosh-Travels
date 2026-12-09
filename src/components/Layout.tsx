@@ -581,6 +581,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </button>
 
             <button
+              onClick={() => handleNavClick('blog')}
+              className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                currentPage === 'blog'
+                  ? 'text-[#FFD21F] font-semibold'
+                  : 'text-neutral-200 hover:text-[#FFD21F]'
+              }`}
+            >
+              Blog
+            </button>
+
+            <button
               onClick={() => handleNavClick('contact')}
               className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 currentPage === 'contact'

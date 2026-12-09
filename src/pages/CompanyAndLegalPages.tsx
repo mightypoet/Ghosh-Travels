@@ -8,6 +8,7 @@ import {
   Building2,
   Calendar,
   Car,
+  Check,
   CheckCircle2,
   Clock,
   FileText,
@@ -16,11 +17,14 @@ import {
   MapPin,
   Phone,
   Search,
+  Share2,
   Shield,
+  Tag,
   Upload,
   UserCheck,
   Users,
 } from 'lucide-react';
+import { MarkdownRenderer } from '../components/MarkdownRenderer';
 import { ResilientImage } from '../components/ResilientImage';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 import { useApp } from '../context/AppContext';
@@ -1146,12 +1150,14 @@ export const BlogPage: React.FC = () => {
     fetchBlogBySlug,
     activeBlogSlug,
     navigate,
-    openEnquiryModal,
+    buildWhatsAppUrl,
   } = useApp();
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [fetchedArticle, setFetchedArticle] = useState<BlogPost | null>(null);
   const [articleLoading, setArticleLoading] = useState<boolean>(false);
+  const [articleNotFound, setArticleNotFound] = useState<boolean>(false);
+  const [copiedShare, setCopiedShare] = useState<boolean>(false);
 
   useEffect(() => {
     fetchPublishedBlogs();
@@ -1159,21 +1165,27 @@ export const BlogPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    setCopiedShare(false);
     if (!activeBlogSlug) {
       setFetchedArticle(null);
       setArticleLoading(false);
+      setArticleNotFound(false);
       return;
     }
     const existing = blogs.find((b) => b.slug === activeBlogSlug && b.published);
     if (existing) {
       setFetchedArticle(existing);
+      setArticleLoading(false);
+      setArticleNotFound(false);
       return;
     }
     setArticleLoading(true);
+    setArticleNotFound(false);
     fetchBlogBySlug(activeBlogSlug).then((post) => {
       if (!active) return;
       setFetchedArticle(post);
       setArticleLoading(false);
+      setArticleNotFound(!post);
     });
     return () => {
       active = false;
@@ -1185,111 +1197,346 @@ export const BlogPage: React.FC = () => {
     ? publishedBlogs.find((b) => b.slug === activeBlogSlug) || fetchedArticle
     : null;
 
+  // Dynamic SEO <title>, meta description, keywords, and OpenGraph tags for /blog/:slug
+  useEffect(() => {
+    if (!activeArticle) return;
+    const prevTitle = document.title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    const metaKeywords = document.querySelector('meta[name="keywords"]');
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    const twTitle = document.querySelector('meta[name="twitter:title"]');
+    const twDesc = document.querySelector('meta[name="twitter:description"]');
+
+    const prevDesc = metaDesc?.getAttribute('content') || '';
+    const prevKeywords = metaKeywords?.getAttribute('content') || '';
+    const articleTitle = `${activeArticle.title} | Ghosh Travels Kolkata`;
+    const articleDesc = activeArticle.excerpt || activeArticle.title;
+    const articleKeywords = (activeArticle.seo_keywords || []).join(', ');
+
+    document.title = articleTitle;
+    if (metaDesc) metaDesc.setAttribute('content', articleDesc);
+    if (metaKeywords && articleKeywords) metaKeywords.setAttribute('content', articleKeywords);
+    if (ogTitle) ogTitle.setAttribute('content', articleTitle);
+    if (ogDesc) ogDesc.setAttribute('content', articleDesc);
+    if (twTitle) twTitle.setAttribute('content', articleTitle);
+    if (twDesc) twDesc.setAttribute('content', articleDesc);
+
+    return () => {
+      document.title = prevTitle;
+      if (metaDesc && prevDesc) metaDesc.setAttribute('content', prevDesc);
+      if (metaKeywords && prevKeywords) metaKeywords.setAttribute('content', prevKeywords);
+      if (ogTitle) ogTitle.setAttribute('content', prevTitle);
+      if (ogDesc && prevDesc) ogDesc.setAttribute('content', prevDesc);
+      if (twTitle) twTitle.setAttribute('content', prevTitle);
+      if (twDesc && prevDesc) twDesc.setAttribute('content', prevDesc);
+    };
+  }, [activeArticle]);
+
+  const formatPublishDate = (iso?: string) => {
+    if (!iso) return 'Recently Published';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Recently Published';
+    return d.toLocaleDateString('en-IN', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+    });
+  };
+
+  const handleShareArticle = async (article: BlogPost) => {
+    const shareUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/blog/${encodeURIComponent(article.slug)}`
+        : '';
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: article.title,
+          text: article.excerpt,
+          url: shareUrl,
+        });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        setCopiedShare(true);
+        setTimeout(() => setCopiedShare(false), 2500);
+      }
+    } catch {
+      // Ignore user-cancelled native share dialog
+    }
+  };
+
   if (activeBlogSlug && articleLoading && !activeArticle) {
     return (
-      <div className="bg-white py-20">
-        <div className="max-w-3xl mx-auto px-6 flex items-center justify-center gap-2 text-sm text-neutral-600">
-          <Loader2 className="w-4 h-4 animate-spin text-[#E9AD18]" />
+      <div className="bg-white py-24">
+        <div className="max-w-3xl mx-auto px-6 flex items-center justify-center gap-2.5 text-sm text-neutral-600">
+          <Loader2 className="w-5 h-5 animate-spin text-[#E9AD18]" />
           <span>Loading article...</span>
         </div>
       </div>
     );
   }
 
-  if (activeArticle) {
+  if (activeBlogSlug && articleNotFound && !activeArticle) {
     return (
-      <div className="bg-white py-14">
-        <article className="max-w-3xl mx-auto px-6 space-y-6">
+      <div className="bg-white py-24">
+        <div className="max-w-xl mx-auto px-6 text-center space-y-4">
+          <p className="text-xs font-display font-bold uppercase tracking-wider text-[#E9AD18]">
+            Article Not Found
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-[#151515]">
+            This blog post could not be found
+          </h1>
+          <p className="text-sm text-neutral-600">
+            The article may have been unpublished or moved. Browse our latest Kolkata car, Tempo
+            Traveller, and luxury coach travel guides below.
+          </p>
           <button
-            onClick={() => navigate('blog', undefined, '')}
-            className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-neutral-600 hover:text-[#151515] cursor-pointer"
+            onClick={() => navigate('blog')}
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#151515] hover:bg-[#242424] text-[#FFD21F] font-display font-bold text-xs cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to All Articles</span>
+            <span>Back to Blog</span>
           </button>
+        </div>
+      </div>
+    );
+  }
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-            <span className="font-semibold text-[#E9AD18]">{activeArticle.category}</span>
-            <span>·</span>
-            <span>
-              {activeArticle.created_at
-                ? new Date(activeArticle.created_at).toLocaleDateString('en-IN', {
-                    year: 'numeric',
-                    month: 'short',
-                    day: '2-digit',
-                  })
-                : 'Recent'}
-            </span>
-            <span>·</span>
-            <span>{activeArticle.read_time || '4 min read'}</span>
-            {activeArticle.author && (
-              <>
-                <span>·</span>
-                <span>{activeArticle.author}</span>
-              </>
+  if (activeArticle) {
+    const relatedPosts = publishedBlogs
+      .filter((p) => p.slug !== activeArticle.slug)
+      .slice(0, 2);
+    const articleShareUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/blog/${encodeURIComponent(activeArticle.slug)}`
+        : '';
+
+    return (
+      <div className="bg-white pb-16">
+        {/* Top Editorial Banner */}
+        <section className="bg-[#151515] text-white pt-10 pb-20 border-b border-neutral-800">
+          <div className="max-w-4xl mx-auto px-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button
+                onClick={() => navigate('blog')}
+                className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-neutral-300 hover:text-[#FFD21F] transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to All Articles</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleShareArticle(activeArticle)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#242424] hover:bg-[#FFD21F] text-neutral-200 hover:text-[#151515] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  {copiedShare ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Link Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Share</span>
+                    </>
+                  )}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `${activeArticle.title} – ${articleShareUrl}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Share article on WhatsApp"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366] text-[#25D366] hover:text-[#151515] text-xs font-semibold transition-colors"
+                >
+                  <WhatsAppIcon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">WhatsApp</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <span className="px-2.5 py-1 rounded-md bg-[#FFD21F] text-[#151515] font-display font-bold uppercase tracking-wide text-[11px]">
+                {activeArticle.category}
+              </span>
+              <span className="inline-flex items-center gap-1 text-neutral-300">
+                <Calendar className="w-3.5 h-3.5 text-[#FFD21F]" />
+                {formatPublishDate(activeArticle.created_at)}
+              </span>
+              <span className="text-neutral-600">·</span>
+              <span className="inline-flex items-center gap-1 text-neutral-300">
+                <Clock className="w-3.5 h-3.5 text-[#FFD21F]" />
+                {activeArticle.read_time || '5 min read'}
+              </span>
+              {activeArticle.author && (
+                <>
+                  <span className="text-neutral-600">·</span>
+                  <span className="text-neutral-300">{activeArticle.author}</span>
+                </>
+              )}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-white leading-tight">
+              {activeArticle.title}
+            </h1>
+
+            {activeArticle.excerpt && (
+              <p className="text-sm sm:text-base text-neutral-300 leading-relaxed max-w-3xl">
+                {activeArticle.excerpt}
+              </p>
             )}
           </div>
+        </section>
 
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-display font-extrabold text-[#151515] leading-tight">
-            {activeArticle.title}
-          </h1>
-
-          <div className="rounded-2xl overflow-hidden border border-neutral-200 aspect-16/9">
+        <article className="max-w-4xl mx-auto px-6 -mt-12 space-y-8">
+          {/* Hero Cover Image */}
+          <div className="rounded-2xl overflow-hidden border-4 border-white shadow-xl aspect-16/9 bg-[#151515]">
             <ResilientImage
-              src={sanitizeMediaUrl(activeArticle.cover_image, ASSET_IMAGES.luxurySedans)}
+              src={sanitizeMediaUrl(activeArticle.cover_image, ASSET_IMAGES.volvoCoach)}
               alt={activeArticle.title}
               className="w-full h-full object-cover"
             />
           </div>
 
-          <div className="space-y-4 text-sm sm:text-base text-neutral-700 leading-relaxed pt-2">
-            {activeArticle.content
-              .split(/\n+/)
-              .map((p) => p.trim())
-              .filter(Boolean)
-              .map((para, idx) => (
-                <p key={idx}>{para}</p>
-              ))}
+          {/* Formatted Markdown Article Body */}
+          <div className="max-w-3xl mx-auto pt-2">
+            <MarkdownRenderer content={activeArticle.content} />
           </div>
 
-          <div className="mt-10 p-6 rounded-2xl bg-[#151515] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="font-display font-bold text-lg text-[#FFD21F]">
-                Planning a Trip in Kolkata or Outstation?
+          {/* SEO Keyword Tags */}
+          {activeArticle.seo_keywords && activeArticle.seo_keywords.length > 0 && (
+            <div className="max-w-3xl mx-auto pt-6 border-t border-neutral-200 space-y-3">
+              <div className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wider text-neutral-500">
+                <Tag className="w-3.5 h-3.5 text-[#E9AD18]" />
+                <span>Related Topics & Keywords</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {activeArticle.seo_keywords.map((kw, idx) => (
+                  <button
+                    key={`${kw}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery(kw);
+                      setSelectedCategory('All');
+                      navigate('blog');
+                    }}
+                    className="px-3 py-1 rounded-md bg-[#F4F4F4] hover:bg-[#FFD21F]/25 border border-neutral-200 text-xs font-medium text-neutral-700 hover:text-[#151515] transition-colors cursor-pointer"
+                  >
+                    #{kw}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Book Your Car Now CTA Card */}
+          <div className="max-w-3xl mx-auto mt-10 p-6 sm:p-8 rounded-2xl bg-[#151515] text-white border border-neutral-800 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-display font-bold uppercase tracking-wider text-[#FFD21F]">
+                Ghosh Travels · Kolkata 24×7 Dispatch
+              </p>
+              <h2 className="font-display font-extrabold text-xl sm:text-2xl text-white">
+                Ready to Book Your Ride in Kolkata?
               </h2>
-              <p className="text-xs text-neutral-300 mt-1">
-                Book a chauffeur-driven car, SUV, Tempo Traveller, or AC Coach with Ghosh Travels.
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-xl">
+                Reserve chauffeur-driven sedans, SUVs, luxury wedding cars, 16–26 seater AC Tempo
+                Travellers, or Chartered AC Volvo Coaches with transparent custom quotations.
               </p>
             </div>
-            <button
-              onClick={() => openEnquiryModal({ selectedService: activeArticle.category })}
-              className="px-5 py-3 rounded-lg bg-[#FFD21F] text-[#151515] font-display font-bold text-xs whitespace-nowrap cursor-pointer"
-            >
-              Enquire Now
-            </button>
+            <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+              <button
+                onClick={() => navigate('booking')}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-[#FFD21F] hover:bg-[#E9AD18] text-[#151515] font-display font-bold text-xs sm:text-sm whitespace-nowrap transition-colors cursor-pointer shadow-md"
+              >
+                <Car className="w-4 h-4" />
+                <span>Book Your Car Now</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <a
+                href={buildWhatsAppUrl(
+                  `Hello Ghosh Travels! I just read "${activeArticle.title}" and would like a rental quotation.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#242424] hover:bg-[#25D366] text-neutral-200 hover:text-[#151515] font-display font-bold text-xs whitespace-nowrap transition-colors"
+              >
+                <WhatsAppIcon className="w-4 h-4" />
+                <span>WhatsApp Desk</span>
+              </a>
+            </div>
           </div>
+
+          {/* Related Articles */}
+          {relatedPosts.length > 0 && (
+            <div className="max-w-3xl mx-auto pt-8 border-t border-neutral-200 space-y-4">
+              <h3 className="text-base font-display font-extrabold text-[#151515]">
+                More Travel & Rental Guides
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {relatedPosts.map((rel) => (
+                  <button
+                    key={rel.id}
+                    type="button"
+                    onClick={() => navigate('blog', undefined, rel.slug)}
+                    className="group text-left rounded-xl border border-neutral-200 overflow-hidden bg-white hover:border-[#151515] hover:shadow-md transition-all cursor-pointer flex flex-col"
+                  >
+                    <div className="aspect-16/9 bg-neutral-100 overflow-hidden">
+                      <ResilientImage
+                        src={sanitizeMediaUrl(rel.cover_image, ASSET_IMAGES.volvoCoach)}
+                        alt={rel.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <div className="p-4 space-y-1.5">
+                      <span className="text-[11px] font-bold text-[#E9AD18]">{rel.category}</span>
+                      <h4 className="font-display font-bold text-sm text-[#151515] group-hover:text-[#B8860B] line-clamp-2">
+                        {rel.title}
+                      </h4>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </article>
       </div>
     );
   }
 
-  const categories = [
+  const baseCategories = [
     'All',
-    'Travel Tips',
     'Car Rental Guides',
-    'Kolkata Travel',
     'Outstation Guides',
+    'Kolkata Travel',
+    'Travel Tips',
   ];
+  const dynamicCategories = Array.from(
+    new Set([
+      ...baseCategories,
+      ...publishedBlogs.map((b) => b.category).filter(Boolean),
+    ])
+  );
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filtered = publishedBlogs.filter((b) => {
     const matchesCat = selectedCategory === 'All' || b.category === selectedCategory;
     if (!matchesCat) return false;
     if (!normalizedQuery) return true;
+    const keywordMatch = (b.seo_keywords || []).some((k) =>
+      k.toLowerCase().includes(normalizedQuery)
+    );
     return (
       b.title.toLowerCase().includes(normalizedQuery) ||
       b.excerpt.toLowerCase().includes(normalizedQuery) ||
-      b.content.toLowerCase().includes(normalizedQuery)
+      b.content.toLowerCase().includes(normalizedQuery) ||
+      b.category.toLowerCase().includes(normalizedQuery) ||
+      keywordMatch
     );
   });
 
@@ -1304,16 +1551,18 @@ export const BlogPage: React.FC = () => {
             KOLKATA TRAVEL & CAR RENTAL BLOG
           </h1>
           <p className="text-sm sm:text-base text-neutral-300 max-w-2xl mt-2.5">
-            Guides on wedding car bookings, corporate fleet management, and outstation road trips
-            from Kolkata to Digha, Mandarmani, Puri, and Tarapith.
+            Guides on wedding car hire, corporate fleet management in Salt Lake Sector V, Tempo
+            Traveller & AC Volvo coach charters, and outstation road trips from Kolkata to Digha,
+            Mandarmani, Puri, and Tarapith.
           </p>
         </div>
       </section>
 
       <section className="py-14 max-w-7xl mx-auto px-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
+        {/* Category Filters & Search Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-10">
           <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => (
+            {dynamicCategories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
@@ -1328,21 +1577,21 @@ export const BlogPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="relative w-full md:w-72">
+          <div className="relative w-full lg:w-80">
             <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search articles..."
-              className="w-full pl-10 pr-4 py-2 rounded-lg bg-[#F4F4F4] border border-neutral-200 text-xs text-[#151515] focus:outline-none focus:border-[#151515]"
+              placeholder="Search articles or SEO keywords..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[#F4F4F4] border border-neutral-200 text-xs text-[#151515] focus:outline-none focus:border-[#151515]"
             />
           </div>
         </div>
 
         {blogsError && (
-          <div className="mb-8 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
-            Unable to load blog posts: {blogsError}
+          <div className="mb-8 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+            Showing featured guide while syncing live posts ({blogsError}).
           </div>
         )}
 
@@ -1352,62 +1601,129 @@ export const BlogPage: React.FC = () => {
             <span>Loading latest articles...</span>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-14 text-center rounded-2xl border border-neutral-200 bg-[#F4F4F4]/60 px-6 space-y-2">
+          <div className="py-14 text-center rounded-2xl border border-neutral-200 bg-[#F4F4F4]/60 px-6 space-y-3">
             <p className="font-display font-bold text-sm text-[#151515]">
               No published articles match your filter
             </p>
             <p className="text-xs text-neutral-500">
               Try selecting a different category or clearing your search query.
             </p>
+            {(selectedCategory !== 'All' || searchQuery) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('All');
+                  setSearchQuery('');
+                }}
+                className="px-4 py-2 rounded-lg bg-[#151515] text-[#FFD21F] text-xs font-display font-bold cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {filtered.map((post) => (
-              <article
-                key={post.id}
-                className="rounded-2xl border border-neutral-200 overflow-hidden bg-white hover:shadow-lg transition-shadow flex flex-col justify-between"
-              >
-                <div>
-                  <div className="aspect-16/9 bg-neutral-100 overflow-hidden">
-                    <ResilientImage
-                      src={sanitizeMediaUrl(post.cover_image, ASSET_IMAGES.luxurySedans)}
-                      alt={post.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="p-6 space-y-3">
-                    <div className="flex items-center gap-2 text-xs text-neutral-500">
-                      <span className="font-semibold text-[#E9AD18]">{post.category}</span>
-                      <span>·</span>
-                      <span>
-                        {post.created_at
-                          ? new Date(post.created_at).toLocaleDateString('en-IN', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: '2-digit',
-                            })
-                          : 'Recent'}
-                      </span>
-                      <span>·</span>
-                      <span>{post.read_time || '4 min read'}</span>
-                    </div>
-                    <h2 className="text-xl font-display font-extrabold text-[#151515]">
-                      {post.title}
-                    </h2>
-                    <p className="text-xs text-neutral-600 leading-relaxed">{post.excerpt}</p>
-                  </div>
-                </div>
-                <div className="px-6 pb-6">
-                  <button
-                    onClick={() => navigate('blog', undefined, post.slug)}
-                    className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#151515] hover:text-[#E9AD18] cursor-pointer"
+          <div
+            className={`grid gap-8 ${
+              filtered.length === 1
+                ? 'grid-cols-1 max-w-4xl mx-auto'
+                : filtered.length === 2
+                  ? 'grid-cols-1 md:grid-cols-2'
+                  : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+            }`}
+          >
+            {filtered.map((post) => {
+              const keywords = post.seo_keywords || [];
+              const visibleKeywords = keywords.slice(0, 4);
+              const extraKeywordCount = Math.max(0, keywords.length - visibleKeywords.length);
+
+              return (
+                <article
+                  key={post.id}
+                  onClick={() => navigate('blog', undefined, post.slug)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate('blog', undefined, post.slug);
+                    }
+                  }}
+                  className={`group rounded-2xl border border-neutral-200 overflow-hidden bg-white hover:border-[#151515] hover:shadow-xl transition-all cursor-pointer flex ${
+                    filtered.length === 1
+                      ? 'flex-col md:flex-row'
+                      : 'flex-col justify-between'
+                  }`}
+                >
+                  <div
+                    className={`relative bg-neutral-100 overflow-hidden shrink-0 ${
+                      filtered.length === 1 ? 'aspect-16/10 md:aspect-auto md:w-[46%]' : 'aspect-16/9'
+                    }`}
                   >
-                    <span>Read Full Article</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </article>
-            ))}
+                    <ResilientImage
+                      src={sanitizeMediaUrl(post.cover_image, ASSET_IMAGES.volvoCoach)}
+                      alt={post.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-md bg-[#151515]/90 text-[#FFD21F] font-display font-bold text-[11px] tracking-wide uppercase">
+                      {post.category}
+                    </span>
+                  </div>
+
+                  <div className="p-6 flex flex-col justify-between flex-1 gap-4">
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5 text-[#E9AD18]" />
+                          {formatPublishDate(post.created_at)}
+                        </span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-[#E9AD18]" />
+                          {post.read_time || '5 min read'}
+                        </span>
+                      </div>
+
+                      <h2 className="text-lg sm:text-xl font-display font-extrabold text-[#151515] group-hover:text-[#B8860B] transition-colors leading-snug">
+                        {post.title}
+                      </h2>
+
+                      <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed line-clamp-3">
+                        {post.excerpt}
+                      </p>
+
+                      {visibleKeywords.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {visibleKeywords.map((kw, idx) => (
+                            <span
+                              key={`${post.id}-kw-${idx}`}
+                              className="px-2 py-0.5 rounded bg-[#F4F4F4] border border-neutral-200 text-[11px] font-medium text-neutral-600"
+                            >
+                              #{kw}
+                            </span>
+                          ))}
+                          {extraKeywordCount > 0 && (
+                            <span className="px-2 py-0.5 rounded bg-[#F4F4F4] text-[11px] font-medium text-neutral-500">
+                              +{extraKeywordCount} more
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-2 border-t border-neutral-100 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-[#151515] group-hover:text-[#E9AD18] transition-colors">
+                        <span>Read Full Article</span>
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                      <span className="text-[11px] font-mono-num text-neutral-400 hidden sm:inline">
+                        /blog/{post.slug.slice(0, 20)}
+                        {post.slug.length > 20 ? '…' : ''}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

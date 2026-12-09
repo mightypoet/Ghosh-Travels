@@ -154,6 +154,7 @@ export interface BlogPost {
   excerpt: string;
   content: string;
   published: boolean;
+  seo_keywords?: string[];
   author?: string;
   read_time?: string;
   created_at?: string;

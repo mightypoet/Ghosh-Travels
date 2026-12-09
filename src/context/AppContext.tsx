@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import emailjs from '@emailjs/browser';
 import { User } from '@supabase/supabase-js';
 import {
   INITIAL_BLOGS,
@@ -611,10 +612,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (error) {
         throw new Error(`Unable to save enquiry to database: ${error.message}`);
       }
-      return newRecord;
+    } else {
+      setEnquiries((prev) => [newRecord, ...prev]);
     }
 
-    setEnquiries((prev) => [newRecord, ...prev]);
+    // Send automated EmailJS lead notification (non-blocking)
+    const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID || 'service_gyi7ckn';
+    const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || 'template_hz1krml';
+    const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || 'nR5FHtiUF24j5kdxS';
+    const fieldOrNA = (value?: string | null) =>
+      value && value.trim().length > 0 ? value.trim() : 'N/A';
+
+    const templateParams = {
+      reference_number: fieldOrNA(referenceNumber),
+      source_page: fieldOrNA(data.sourcePage),
+      customer_name: fieldOrNA(data.customerName),
+      phone: fieldOrNA(data.phone),
+      email: fieldOrNA(data.email),
+      company_name: fieldOrNA(data.companyName),
+      designation: fieldOrNA(data.designation),
+      journey_type: fieldOrNA(data.journeyType),
+      selected_service: fieldOrNA(data.selectedService),
+      selected_vehicle: fieldOrNA(data.selectedVehicle),
+      pickup_location: fieldOrNA(data.pickupLocation),
+      destination: fieldOrNA(data.destination),
+      travel_date: fieldOrNA(data.travelDate),
+      pickup_time: fieldOrNA(data.pickupTime),
+      trip_mode: fieldOrNA(data.tripMode),
+      return_date: fieldOrNA(data.returnDate),
+      return_time: fieldOrNA(data.tripMode === 'Round Trip' ? data.returnTime : null),
+      passengers: fieldOrNA(data.passengers),
+      ac_preference: fieldOrNA(data.acPreference),
+      rental_duration: fieldOrNA(data.rentalDuration),
+      decoration_requirements: fieldOrNA(data.decorationRequirements),
+      message: fieldOrNA(data.message),
+    };
+
+    try {
+      await emailjs.send(serviceId, templateId, templateParams, publicKey);
+    } catch (emailError) {
+      console.error('Failed to send EmailJS lead notification:', emailError);
+    }
+
     return newRecord;
   };
 
